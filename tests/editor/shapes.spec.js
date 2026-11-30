@@ -31,8 +31,8 @@ test.describe('shapes', () => {
     // Fill opens the left panel now — colour outgrew a popover.
     await page.click('#ar-fill');
     await expect(page.locator('#side')).toBeVisible();
-    const swatch = page.locator('#side-body .cgrid .cdot[title^="#"]').first();
-    const chosen = (await swatch.getAttribute('title')).toLowerCase();
+    const swatch = page.locator('#side-body .swp-chip[data-value^="#"]').first();
+    const chosen = (await swatch.getAttribute('data-value')).toLowerCase();
     await swatch.click();
     await page.waitForTimeout(900);
 

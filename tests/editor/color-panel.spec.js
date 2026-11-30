@@ -42,8 +42,11 @@ test.describe('colour panel', () => {
     await openPanel(page);
     await expect(page.locator('#side-title')).toHaveText('Color');
     await expect(page.locator('#side-search')).toBeVisible();
+    // The one picker (parts/swatches.js) leads; the generic colours wait,
+    // folded, under More colours.
+    await expect(page.locator('#side-body .swp')).toBeVisible();
+    await expect(page.locator('#side-body .side-more')).not.toHaveAttribute('open', '');
     const heads = await page.locator('#side-body h4').allTextContents();
-    expect(heads.join('|')).toContain('Colors in this design');
     expect(heads.join('|')).toContain('Default solid colors');
     expect(heads.join('|')).toContain('Default gradient colors');
     // Close puts the column away.
@@ -54,6 +57,7 @@ test.describe('colour panel', () => {
   test('a default swatch recolours the shape', async ({ page }) => {
     await addRect(page);
     await openPanel(page);
+    await page.click('#side-body .side-more summary');
     await page.locator('#side-body .cdot[title$="#E23B3B"]').first().click();
     await page.waitForTimeout(900);
     expect((await shape(page)).fill).toBe('#E23B3B');
@@ -62,6 +66,7 @@ test.describe('colour panel', () => {
   test('a default gradient applies as a real gradient, not a flat colour', async ({ page }) => {
     await addRect(page);
     await openPanel(page);
+    await page.click('#side-body .side-more summary');
     await page.locator('#side-body .cdot[title="ocean gradient"]').click();
     await page.waitForTimeout(900);
     const f = (await shape(page)).fill;
