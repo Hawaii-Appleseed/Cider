@@ -226,6 +226,30 @@ test.describe('control bar', () => {
     await expect.poll(() => page.evaluate(i => (boxOf(i) || {}).vAlign, id)).toBe('bottom');
   });
 
+  test('the picked tab (▭ / A / ¶) stays as the selection moves to another element', async ({ page }) => {
+    const [a, b] = await page.evaluate(async () => [
+      (await docsync.api.addTextBox({ page: 3, x: 1, y: 6, w: 3, md: 'First box.' })).id,
+      (await docsync.api.addTextBox({ page: 3, x: 1, y: 8, w: 3, md: 'Second box.' })).id]);
+    const pick = async i => { await page.evaluate(x => setSel($('out').contentDocument, [x]), i); await settled(page); };
+    const mode = page.locator('#ctl');
+    await pick(a);
+    await page.click('#cb-mode [data-m="frame"]');
+    await expect(mode).toHaveAttribute('data-mode', 'frame');
+    await pick(b);                                  // a different element: still Frame
+    await expect(mode).toHaveAttribute('data-mode', 'frame');
+    await expect(await barField(page, '#cb-cols')).toBeVisible();
+    await page.click('#cb-mode [data-m="para"]');
+    await pick(a);                                  // and ¶ stays too
+    await expect(mode).toHaveAttribute('data-mode', 'para');
+    await page.click('#cb-mode [data-m="frame"]');
+    // Nothing to be the frame (an object leaves, a field stays open): the bar
+    // shows the words' last mode, and Frame comes back with the next object.
+    await page.evaluate(() => setSel($('out').contentDocument, []));
+    await settled(page);
+    await pick(b);
+    await expect(mode).toHaveAttribute('data-mode', 'frame');
+  });
+
   test('parseLen reads InDesign’s units', async ({ page }) => {
     const got = await page.evaluate(() =>
       ['2', '2in', '2 in', '2"', '144pt', '12p', '3p6', 'p6', '25.4mm', '2.54cm', '96px', 'x', '']
