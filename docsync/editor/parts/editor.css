@@ -268,8 +268,8 @@
      .cb-only fields exist for the docked bar alone. */
   body:not(.ds-ctlbar) .cb-only { display:none !important; }
   #ctl[data-mode=char] .cb-para, #ctl[data-mode=para] .cb-char { display:none !important; }
-  #ctl[data-mode=frame] #type > :not(#ty-key):not(#ty-box):not(#ty-anchor):not(#ty-comment):not(.pop),
-  #ctl[data-mode=frame] .cu-type:not(#ty-key):not(#ty-box):not(#ty-anchor):not(#ty-comment)
+  #ctl[data-mode=frame] #type > :not(#ty-key):not(#ty-box):not(#ty-anchor):not(#ty-comment):not(#ty-colorbtn):not(#ty-fillbtn):not(.pop),
+  #ctl[data-mode=frame] .cu-type:not(#ty-key):not(#ty-box):not(#ty-anchor):not(#ty-comment):not(#ty-colorbtn):not(#ty-fillbtn)
         { display:none !important; }
   #ctl #ty-size { display:none !important; }
   #ctl .ty-step #cb-size { width:54px; height:24px; box-sizing:border-box; margin:0 -1px;
@@ -1887,7 +1887,11 @@
   #ty-colorbtn .A { font:700 13px/1 system-ui; }
   #ty-colorbtn .Abar { width:16px; height:4px; border-radius:2px;
             background:linear-gradient(90deg,#e66,#6b9e78,#66e); }
-  #ar-fill { flex-direction:column; gap:1px; padding:3px 9px 4px; line-height:1; }
+  #ctl:not([data-mode=frame]) #ty-fillbtn { display:none !important; }
+  #ar-fill, #ar-border, #ty-fillbtn { flex-direction:column; gap:1px; padding:3px 9px 4px; line-height:1; }
+  #ty-fillbtn .A { font:700 13px/1 system-ui; color:#2F3E46; }
+  #ty-fillbtn .Abar { width:16px; height:4px; border-radius:2px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.12); }
+  #ar-border .Abar { width:16px; height:4px; border-radius:2px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.12); }
   #ar-fill .A { font:700 13px/1 system-ui; }
   #ar-fill .Abar { width:16px; height:4px; border-radius:2px;
             background:linear-gradient(90deg,#e66,#6b9e78,#66e); }
@@ -1929,18 +1933,9 @@
   .icon-tile:hover { background:var(--hover); border-color:#95B7A2; }
   .icon-note { font:11px system-ui; color:#7A8E92; margin:8px 0 0; }
   .swgrid { display:grid; grid-template-columns:repeat(5, 26px); gap:6px; }
-  /* The Colors panel's scheme rows: topic swatch, name, Apply at the edge. */
-  .scheme-row { display:flex; align-items:center; gap:9px; margin:7px 0; }
-  .scheme-sw { width:24px; height:24px; border-radius:var(--r-ctl); flex:none;
-        border:1px solid rgba(0,0,0,.16); }
-  .scheme-name { font:12.5px system-ui; color:var(--ink); min-width:0;
-        overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .scheme-apply { margin-left:auto; flex:none; font:600 11.5px system-ui;
-        color:var(--ink); background:none; border:1px solid var(--edge);
-        border-radius:var(--r-ctl); padding:4px 9px; cursor:pointer; }
-  .scheme-apply:hover { background:var(--hover); border-color:#95B7A2; }
-  .pal-name { font:600 11px system-ui; color:#7A8E92; margin:9px 0 4px;
-        text-transform:none; }
+  /* A grid that now holds the one colour picker (parts/swatches.js) lets it lay itself out. */
+  .swgrid:has(> .swp), .bx-row:has(> .swp) { display:block; }
+  .bx-row > .swp { margin-top:4px; }
   .sw { width:26px; height:26px; border:1px solid rgba(0,0,0,.16); border-radius:var(--r-ctl);
         cursor:pointer; padding:0; position:relative; }
   .sw:hover { outline:2px solid var(--ink); outline-offset:1px; }
@@ -2059,7 +2054,18 @@
   #colourspop { min-width:300px; max-width:380px; max-height:460px; overflow-y:auto; }
   .cl-row { display:grid; grid-template-columns:22px 1fr auto; gap:8px; align-items:center; padding:5px 2px;
             border-top:1px solid rgba(0,0,0,.07); font-size:12px; }
-  .cl-chip { width:20px; height:20px; border-radius:4px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.15); }
+  .cl-chip { width:20px; height:20px; border-radius:4px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.15);
+        border:0; padding:0; cursor:pointer; }
+  .cl-chip:hover { outline:2px solid var(--ink); outline-offset:1px; }
+  .cl-chip:focus-visible { outline:2px solid #1E6194; outline-offset:2px; }
+  /* The Swatches panel (parts/swatches.js coloursRender). */
+  .cl-h { font:600 11.5px system-ui; color:#5F6D73; margin:10px 0 4px; letter-spacing:.02em; }
+  .cl-headrow { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .cl-note { font:12px/1.35 system-ui; color:#5F6D73; margin:2px 0 6px; }
+  .cl-choices { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 8px; }
+  .cl-choices .cl-chip { width:24px; height:24px; }
+  .cl-pals { margin-top:10px; }
+  .cl-pals summary, .side-more summary { cursor:pointer; font:600 12px system-ui; color:#2F3E46; margin:8px 0 4px; }
   .cl-meta { color:#6b7280; font-size:11px; }
   .cl-acts { display:flex; gap:4px; }
   .cl-acts button, #cl-tools button { font-size:11px; padding:2px 6px; }
@@ -2580,14 +2586,14 @@
   /* The panels Check opens, the Download footer and Find & Change: every small
      button and field in them is the editor's own light control. They were the
      browser's (a grey bevel, a black outline, a blue ring) beside styled rows. */
-  :is(#hl-tools, .hl-acts, #cl-tools, .cl-acts, .lk-acts, .nt-acts, .dl-pages) button {
+  :is(#hl-tools, .hl-acts, #cl-tools, .cl-headrow, .cl-acts, .lk-acts, .nt-acts, .dl-pages) button {
         flex:none; height:26px; padding:0 10px; font:600 11.5px system-ui; white-space:nowrap; cursor:pointer;
         border:1px solid var(--edge); border-radius:var(--r-ctl); background:var(--surface); color:var(--ink);
         transition:background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease); }
-  :is(#hl-tools, .hl-acts, #cl-tools, .cl-acts, .lk-acts, .nt-acts, .dl-pages) button:hover:not(:disabled) {
+  :is(#hl-tools, .hl-acts, #cl-tools, .cl-headrow, .cl-acts, .lk-acts, .nt-acts, .dl-pages) button:hover:not(:disabled) {
         background:var(--hover); border-color:var(--sage); }
-  :is(#hl-tools, .hl-acts, #cl-tools, .cl-acts, .lk-acts, .nt-acts, .dl-pages) button:active:not(:disabled) { background:var(--pressed); }
-  :is(#hl-tools, .hl-acts, #cl-tools, .cl-acts, .lk-acts, .nt-acts, .dl-pages) button:disabled { opacity:.5; cursor:default; }
+  :is(#hl-tools, .hl-acts, #cl-tools, .cl-headrow, .cl-acts, .lk-acts, .nt-acts, .dl-pages) button:active:not(:disabled) { background:var(--pressed); }
+  :is(#hl-tools, .hl-acts, #cl-tools, .cl-headrow, .cl-acts, .lk-acts, .nt-acts, .dl-pages) button:disabled { opacity:.5; cursor:default; }
   #hl-tools { display:flex; gap:6px; margin:2px 0 8px; }
   .pop.menu .dl-pages input, #findpop select {
         height:28px; box-sizing:border-box; padding:0 8px; font:12.5px system-ui; color:var(--ink);

@@ -68,6 +68,7 @@ test.describe('the colour swatch with a page selected', () => {
 
     await page.click('#ar-fill');
     await page.waitForTimeout(300);
+    await page.click('#side-body .side-more summary');
     await page.locator('#side-body .cdot[title$="#E23B3B"]').first().click();
     await page.waitForTimeout(900);
 

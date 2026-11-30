@@ -106,8 +106,8 @@ test.describe('character settings on selected words', () => {
     // Colour from the pop: the words, not the box.
     await page.waitForTimeout(50);
     await (await barField(page, '#ty-colorbtn')).click();
-    const sw = page.locator('#ty-swgrid .sw[data-c]').first();
-    const c = await sw.getAttribute('data-c');
+    const sw = page.locator('#ty-color-extras .swp-chip[data-value^="#"]').first();
+    const c = await sw.getAttribute('data-value');
     await sw.click();
     expect(await md(page)).toBe(`Alpha [beta]{font="Lora" weight=700 color=${c} case=upper smcp=small strike=1 shift=3} gamma`);
     expect(await host.locator('span.ds-cr').count()).toBe(1);
