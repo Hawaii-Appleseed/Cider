@@ -2059,6 +2059,15 @@
   .cl-chip:hover { outline:2px solid var(--ink); outline-offset:1px; }
   .cl-chip:focus-visible { outline:2px solid #1E6194; outline-offset:2px; }
   /* The Swatches panel (parts/swatches.js coloursRender). */
+  /* In the left tray (the rail's Colors) the tray is the panel: its title,
+     its width; a row's buttons go under its name. */
+  #colourspop.docked { min-width:0; max-width:none; max-height:none; overflow:visible; }
+  #colourspop.docked > .pop-h { display:none; }
+  #colourspop.docked .cl-row { grid-template-columns:22px 1fr; }
+  #colourspop.docked .cl-acts { grid-column:2; flex-wrap:wrap; }
+  #colourspop.docked .cl-headrow { flex-wrap:wrap; }
+  .dsdlg-chip { display:inline-block; width:18px; height:18px; border-radius:4px; margin-right:8px;
+        vertical-align:-4px; box-shadow:inset 0 0 0 1px rgba(0,0,0,.18); }
   .cl-h { font:600 11.5px system-ui; color:#5F6D73; margin:10px 0 4px; letter-spacing:.02em; }
   .cl-headrow { display:flex; align-items:center; justify-content:space-between; gap:8px; }
   .cl-note { font:12px/1.35 system-ui; color:#5F6D73; margin:2px 0 6px; }

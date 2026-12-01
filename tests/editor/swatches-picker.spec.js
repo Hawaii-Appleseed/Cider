@@ -45,7 +45,7 @@ test.describe('the one colour picker', () => {
     await openFill(page);
     const tint = page.locator('#side-body .swp-chip[data-value="@Deep Teal 60%"]');
     await expect(tint).toBeVisible();
-    await expect(tint).toHaveAttribute('aria-label', /Deep Teal 60%/);
+    await expect(tint).toHaveAttribute('aria-label', /^Deep Teal swatch, 60% tint/);
     await afterRender(page, () => tint.click());
     expect(await page.evaluate(i => boxOf(i).fill, id)).toBe('@Deep Teal 60%');
     expect(await bg(page, id)).toBe('rgb(151, 175, 169)');       // tint_hex('#52796F', 60)
@@ -166,5 +166,62 @@ test.describe('the Swatches panel and the topic colour', () => {
     // and the panel shows each swatch with its uses
     await clickTool(page, 'colours');
     await expect(page.locator('#cl-list .cl-row[data-swatch="Ash"]')).toContainText('1 use');
+  });
+
+  test('a named tint follows its parent; deleting the parent leaves the tint its colour', async ({ page }) => {
+    await swatchesOn(page);
+    await clickTool(page, 'colours');
+    // Tint… on Ash: a swatch that is Ash at 40%
+    await page.locator('#cl-list .cl-row[data-swatch="Ash"] button', { hasText: 'Tint…' }).click();
+    const dlg = page.locator('dialog[open]');
+    await dlg.locator('[name="pct"]').fill('40');
+    await dlg.locator('[name="name"]').fill('Ash Card');
+    await afterRender(page, () => dlg.locator('button', { hasText: 'Save' }).click());
+    expect(await page.evaluate(() => layout.swatches['Ash Card'])).toBe('@Ash 40%');
+    expect(await page.evaluate(() => Object.keys(layout.swatches))).toEqual(['Deep Teal', 'Ash', 'Ash Card']);
+    await expect(page.locator('#cl-list .cl-row[data-swatch="Ash Card"]')).toContainText('40% of Ash · #EAEDE8');
+    const id = await addBox(page, 'card', { fill: '@Ash Card' });
+    expect(await bg(page, id)).toBe('rgb(234, 237, 232)');
+    // the parent moves, the tint follows
+    expect((await api(page, `defineSwatch('Ash', '#000000')`)).ok).toBe(true);
+    expect(await bg(page, id)).toBe('rgb(153, 153, 153)');
+    // the parent goes: the tint keeps the colour it stood for
+    expect((await api(page, `defineSwatch('Ash', null)`)).ok).toBe(true);
+    expect(await page.evaluate(() => layout.swatches['Ash Card'])).toBe('#999999');
+    expect(await bg(page, id)).toBe('rgb(153, 153, 153)');
+  });
+
+  test('"/" with a chip focused sets None', async ({ page }) => {
+    await swatchesOn(page);
+    const s = await api(page, `addShape({ page: 3, kind: 'rect', x: 1, y: 1, w: 2, h: 1, stroke: '@Deep Teal', sw: 0.03 })`);
+    await page.evaluate(i => setSel($('out').contentDocument, [i]), s.id);
+    await settled(page);
+    await page.click('#ar-border');
+    await page.locator('#ar-bswgrid .swp-chip[data-value="@Ash"]').focus();
+    await afterRender(page, () => page.keyboard.press('/'));
+    expect(await page.evaluate(i => layout.shapes.find(x => x.id === i).stroke, s.id)).toBe('none');
+  });
+
+  test('colours from a picture: the main colours, largest first, kept as swatches', async ({ page }) => {
+    await gotoEditor(page);
+    // two-thirds teal, one-third gold
+    const cols = await page.evaluate(async () => {
+      const c = document.createElement('canvas'); c.width = 30; c.height = 30;
+      const x = c.getContext('2d'); x.fillStyle = '#52796F'; x.fillRect(0, 0, 20, 30); x.fillStyle = '#FDCF21'; x.fillRect(20, 0, 10, 30);
+      const img = new Image(); img.src = c.toDataURL(); await img.decode();
+      return pictureColours(img);
+    });
+    expect(cols.slice(0, 2).map(c => c.hex)).toEqual(['#52796F', '#FDCF21']);
+    expect(Math.round(cols[0].share * 3)).toBe(2);
+    // the menu offers it on a placed picture
+    const frame = page.frameLocator('#out');
+    await frame.locator('[data-el="cover.logo"]').click({ button: 'right' });
+    await expect(frame.locator('.ds-menu button', { hasText: 'Colours from this picture…' })).toBeVisible();
+    await frame.locator('.ds-menu button', { hasText: 'Colours from this picture…' }).click();
+    const dlg = page.locator('dialog[open]');
+    await expect(dlg.locator('.dsdlg-chip').first()).toBeVisible();
+    await dlg.locator('[name="c0"]').fill('Logo One');
+    await afterRender(page, () => dlg.locator('button', { hasText: 'Add as swatches' }).click());
+    expect(await page.evaluate(() => /^#[0-9A-F]{6}$/.test((layout.swatches || {})['Logo One']))).toBe(true);
   });
 });

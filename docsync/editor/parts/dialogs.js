@@ -30,7 +30,8 @@ function dsModal(build) {
 }
 
 /** A form dialog. fields: [{name, label, type:'text'|'textarea'|'select',
- *  value, placeholder, options:[{value,label}], required, readOnly}]. Resolves
+ *  value, placeholder, options:[{value,label}], required, readOnly, swatch}]
+ *  (swatch: a CSS colour shown as a chip before the label). Resolves
  *  an object of the entered values, or null if cancelled. opts.validate(values)
  *  may return an error string to show and keep the dialog open. */
 function dsForm(title, fields, opts = {}) {
@@ -55,7 +56,11 @@ function dsForm(title, fields, opts = {}) {
         more.appendChild(sum);
       }
       const label = document.createElement('label'); label.className = 'dsdlg-field';
-      if (f.label) { const s = document.createElement('span'); s.textContent = f.label; label.appendChild(s); }
+      if (f.label) {
+        const s = document.createElement('span'); s.textContent = f.label;
+        if (f.swatch) { const c = document.createElement('i'); c.className = 'dsdlg-chip'; c.style.background = f.swatch; s.prepend(c); }
+        label.appendChild(s);
+      }
       let input;
       if (f.type === 'select') {
         input = document.createElement('select');

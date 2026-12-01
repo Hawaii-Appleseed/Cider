@@ -4141,7 +4141,7 @@ async function applySchemeColor(to) {
   // happens to be used most (on the branded bases that was the slate, not
   // the teal accent: half a recolour).
   if (typeof swatches()[TOPIC] === 'string') {
-    const from = normHex(swatches()[TOPIC]);
+    const from = colourHex('@' + TOPIC);
     if (from === TO) return { ok: false, error: 'the topic colour is already that' };
     await changeDoc(() => { layout.swatches[TOPIC] = TO; });
     paintSel($('out').contentDocument);
@@ -4216,8 +4216,15 @@ function tintHex(hx, pct) {
 function swatchHex(v) {
   const m = /^@([A-Za-z0-9 _-]{1,30}?)(?:\s+(\d{1,3})%)?$/.exec(typeof v === 'string' ? v.trim() : '');
   if (!m) return v;
-  const hx = swatches()[m[1].trim()];
+  let hx = swatches()[m[1].trim()];
   if (!hx) return v;
+  // a named tint ("Ash Card": "@Ash Grey 40%") is its parent at that strength
+  if (typeof hx === 'string' && hx.trim().startsWith('@')) {
+    const base = /^@([A-Za-z0-9 _-]{1,30}?)(?:\s+(\d{1,3})%)?$/.exec(hx.trim());
+    const bh = base && swatches()[base[1].trim()];
+    if (typeof bh !== 'string' || bh.startsWith('@')) return v;
+    hx = base[2] ? tintHex(bh, base[2]) : bh;
+  }
   if (typeof hx === 'object') {
     const g = clone(hx);
     (g.stops || []).forEach(st => {
@@ -4244,8 +4251,16 @@ function swatchUnlink(name) {
     });
   };
   Object.keys(layout).forEach(k => { if (k !== 'swatches') walk(layout[k]); });
-  // and the stops of a gradient swatch that names it
-  Object.keys(swatches()).forEach(n => { if (n !== name && isGradSwatch(n)) walk(swatches()[n]); });
+  // and the stops of a gradient swatch that names it, and a named tint of it
+  Object.keys(swatches()).forEach(n => {
+    if (n === name) return;
+    if (isGradSwatch(n)) walk(swatches()[n]);
+    else {
+      const v = swatches()[n];
+      const m = typeof v === 'string' && /^@([A-Za-z0-9 _-]{1,30}?)(?:\s+(\d{1,3})%)?$/.exec(v.trim());
+      if (m && m[1].trim() === name) swatches()[n] = swatchHex(v);
+    }
+  });
 }
 
 // A fill value -> a CSS background, for the gradient editor's PREVIEW bar only.
@@ -5471,6 +5486,10 @@ function layerMenu(d, el, e) {
     tell('caption added — it shows the image\'s description (right-click the image ▸ Description to change it)');
     void r;
   });
+  // Colours from this picture (InDesign's Color Theme tool, the raw sample
+  // only): about five colours clustered from a placed picture, as swatches.
+  const pic = el.tagName === 'IMG' ? el : el.querySelector('img');
+  if (pic && pic.complete && pic.naturalWidth) item('Colours from this picture…', () => { closeMenu(d); coloursFromPicture(pic); });
   if (fitKind(id)) {
     const cur = fitNow(id);
     submenuRow(d, m, 'Fitting ▸', sub => {
@@ -19864,13 +19883,13 @@ function coloursInUse() {
       const m = v.match(/^@(.+?)(?:\s+(\d{1,3})%)?$/);
       if (!m || !sw[m[1].trim()]) return;
       swatch = m[1].trim() + (m[2] ? ` ${m[2]}%` : '');
-      hex = m[2] || typeof sw[m[1].trim()] !== 'string' ? null : normHex(sw[m[1].trim()]);
+      hex = m[2] || typeof sw[m[1].trim()] !== 'string' ? null : colourHex('@' + m[1].trim());
       if (!hex) hex = '@' + swatch;
     } else hex = normHex(v);
     const e = by.get(hex) || { hex, swatch: null, uses: [] };
     e.uses.push(colourOwner(path));
     if (swatch) e.swatch = swatch;
-    else if (!e.swatch) e.swatch = Object.keys(sw).find(n => typeof sw[n] === 'string' && normHex(sw[n]) === hex) || null;
+    else if (!e.swatch) e.swatch = Object.keys(sw).find(n => typeof sw[n] === 'string' && !sw[n].startsWith('@') && normHex(sw[n]) === hex) || null;
     by.set(hex, e);
   });
   return [...by.values()].map(e => ({ ...e, named: !!e.swatch, raw: !e.hex.startsWith('@') }))

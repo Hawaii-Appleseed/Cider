@@ -39,6 +39,12 @@ function colourLabel(v) {
   if (m) return m[2] ? `${m[1].trim()} ${m[2]}%` : m[1].trim();
   return typeof v === 'string' ? v.toUpperCase() : 'gradient';
 }
+/** What a screen reader says for a chip: "Deep Teal swatch, 60% tint". */
+function spokenColour(v, label) {
+  const m = typeof v === 'string' && /^@(.+?)(?:\s+(\d{1,3})%)?$/.exec(v.trim());
+  if (!m) return label;
+  return `${m[1].trim()} ${isGradSwatch(m[1].trim()) ? 'gradient swatch' : 'swatch'}${m[2] ? `, ${m[2]}% tint` : ''}`;
+}
 /** Does this value still mean something? (a swatch deleted since it was used) */
 const colourValid = v => typeof v === 'string'
   && (v.startsWith('@') ? !!swatches()[(/^@(.+?)(?:\s+\d{1,3}%)?$/.exec(v) || [])[1]?.trim()] : HEX_RE.test(v));
@@ -166,7 +172,7 @@ function colourPicker(d, host, opts = {}) {
     b.style.background = cssFill(value);
     const hexNote = hx && label.toUpperCase() !== hx ? ` ${hx}` : '';
     b.title = label + hexNote + (r != null ? ` · contrast ${r.toFixed(1)}:1` : '');
-    b.setAttribute('aria-label', label + (low ? ', hard to read here' : '')
+    b.setAttribute('aria-label', spokenColour(value, label) + (low ? ', hard to read here' : '')
       + (cur && value.toUpperCase() === curKey ? ', current' : ''));
     b.addEventListener('mouseenter', () => say(label, hx));
     b.addEventListener('focus', () => say(label, hx));
@@ -321,16 +327,26 @@ async function askSwatchName(hex, value = '') {
   return got == null ? null : asciiName(got.name).trim();
 }
 
-// Arrow keys move between the chips of one picker, by where they sit (a
-// ladder is a grid, the other rows wrap), in the chrome and in the page.
+// Arrow keys move between the chips of one picker or of the Swatches panel,
+// by where they sit (a ladder is a grid, the other rows wrap), in the chrome
+// and in the page; Enter and Space press the chip (they are buttons). "/"
+// with a chip focused is None, InDesign's key for it: the picker's own None
+// chip, or the Fill panel's.
+const SWP_KEYS = '.swp-chip, .swp-tool, .cl-chip';
 keymap.bind((e, d) => {
-  if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey) return false;
+  if (e.metaKey || e.ctrlKey || e.altKey) return false;
   const a = d.activeElement;
-  if (!a || !a.classList || !(a.classList.contains('swp-chip') || a.classList.contains('swp-tool'))) return false;
-  const root = a.closest('.swp');
+  if (!a || !a.matches || !a.matches(SWP_KEYS)) return false;
+  const root = a.closest('.swp, #colourspop');
   if (!root) return false;
-  const all = [...root.querySelectorAll('.swp-chip, .swp-tool input, button.swp-tool')]
-    .filter(x => x.getClientRects().length);
+  if (e.key === '/') {
+    const none = root.querySelector('.swp-chip.none')
+      || (a.closest('#side-body') && d.querySelector('#side-body .cdot.none'));
+    if (none) none.click();
+    return !!none;
+  }
+  if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key)) return false;
+  const all = [...root.querySelectorAll(SWP_KEYS)].filter(x => x.getClientRects().length);
   const me = a.getBoundingClientRect(), mx = me.left + me.width / 2, my = me.top + me.height / 2;
   const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   let best = null, bestScore = Infinity;
@@ -344,9 +360,9 @@ keymap.bind((e, d) => {
     const score = along + across * 3;
     if (score < bestScore) { bestScore = score; best = x; }
   });
-  if (best) best.focus();
+  if (best) (best.matches('label') ? best.querySelector('input') || best : best).focus();
   return true;
-}, { doc: 'both', scope: 'popup', inText: false, name: 'colour picker arrows' });
+}, { doc: 'both', scope: 'popup', inText: false, name: 'colour picker keys' });
 
 // --- swatch upkeep: uses, rename, delete with a replacement ------------------
 /** Every string in the layout (and in the gradient swatches' stops) that
@@ -367,8 +383,19 @@ function walkSwatchRefs(name, fn) {
     walk(v);
   };
   Object.keys(layout).forEach(k => { if (k !== 'swatches') walk(layout[k]); });
-  Object.keys(swatches()).forEach(n => { if (n !== name && isGradSwatch(n)) walk(swatches()[n]); });
+  // a gradient swatch's stops, and a named tint ("Ash Card": "@Ash Grey 40%")
+  Object.keys(swatches()).forEach(n => {
+    if (n === name) return;
+    if (isGradSwatch(n)) walk(swatches()[n]);
+    else visit(swatches(), n, swatches()[n]);
+  });
 }
+/** The named tints of swatch `name`. */
+const tintsOf = name => Object.keys(swatches()).filter(n => {
+  const v = swatches()[n];
+  const m = typeof v === 'string' && /^@(.+?)(?:\s+\d{1,3}%)?$/.exec(v.trim());
+  return m && m[1].trim() === name;
+});
 function swatchUses(name) { let n = 0; walkSwatchRefs(name, () => { n++; }); return n; }
 /** Rename a swatch: the key moves (keeping its place in the list) and every
  *  use follows. */
@@ -384,6 +411,9 @@ function renameSwatchCore(from, to) {
  *  replacement, the colour it stood for (swatchUnlink). */
 function deleteSwatchCore(name, replacement) {
   let n = 0;
+  // A named tint of it keeps its colour: a tint names a plain colour, and the
+  // replacement may itself be a tint.
+  tintsOf(name).forEach(t => { layout.swatches[t] = colourHex('@' + t); });
   if (replacement) walkSwatchRefs(name, (h, k, pct) => { h[k] = swatchRef(replacement, pct); n++; });
   else { n = swatchUses(name); swatchUnlink(name); }
   delete layout.swatches[name];
@@ -470,7 +500,7 @@ function coloursRender() {
 
   // --- the topic colour ---
   const sw = swatches();
-  const topic = typeof sw[TOPIC] === 'string' ? normHex(sw[TOPIC]).slice(0, 7) : null;
+  const topic = typeof sw[TOPIC] === 'string' ? colourHex('@' + TOPIC) : null;
   topicHost.appendChild(el('h4', 'cl-h', 'Topic colour'));
   if (topic) {
     const r = el('div', 'cl-row');
@@ -548,16 +578,56 @@ function coloursRender() {
   names.forEach(n => {
     const grad = isGradSwatch(n);
     const hx = grad ? null : colourHex('@' + n);
+    // a named tint: "Ash Card": "@Ash Grey 40%"
+    const tm = !grad && /^@(.+?)(?:\s+(\d{1,3})%)?$/.exec(String(sw[n]).trim());
     const row = el('div', 'cl-row');
     row.dataset.swatch = n;
-    row.appendChild(chipFor('@' + n, `${n} — fill the selection`, () => fillSel('@' + n)));
+    row.appendChild(chipFor('@' + n, `${spokenColour('@' + n, n)} — fill the selection`, () => fillSel('@' + n)));
     const mid = el('div');
     const uses = swatchUses(n);
-    mid.append(el('div', null, grad ? `${n} · gradient` : `${n} · ${hx}`),
+    mid.append(el('div', null, grad ? `${n} · gradient` : tm ? `${n} · ${tm[2] || 100}% of ${tm[1].trim()} · ${hx}` : `${n} · ${hx}`),
       el('div', 'cl-meta', uses ? `${uses} use${uses === 1 ? '' : 's'}` : 'not used'));
     row.appendChild(mid);
     const acts = el('div', 'cl-acts');
-    if (!grad) button('Edit…', 'Change its colour (everything wearing it follows) or its name', async () => {
+    if (tm) button('Edit…', 'Change its strength or its name; it follows its parent', async () => {
+      const got = await dsForm(`Tint ${n}`, [
+        { name: 'name', label: 'Name', value: n },
+        { name: 'pct', label: `Strength of ${tm[1].trim()} (1–100%)`, value: tm[2] || '100' },
+      ], { okLabel: 'Save', validate: v => {
+        const nn = asciiName(v.name).trim();
+        if (!/^[A-Za-z0-9 _-]{1,30}$/.test(nn)) return 'a name of letters, digits, spaces, - and _';
+        if (nn !== n && swatches()[nn]) return `there is already a swatch called ${nn}`;
+        return /^\d{1,3}$/.test(v.pct.trim()) && +v.pct >= 1 && +v.pct <= 100 ? '' : 'a whole number from 1 to 100';
+      } });
+      if (got == null) return;
+      const nn = asciiName(got.name).trim();
+      await changeDoc(() => {
+        if (nn !== n) renameSwatchCore(n, nn);
+        layout.swatches[nn] = swatchRef(tm[1].trim(), +got.pct.trim());
+      });
+      after();
+    }, acts);
+    if (!grad && !tm) button('Tint…', 'A named tint of it: a lighter version that follows it when it changes', async () => {
+      const got = await dsForm(`New tint of ${n}`, [
+        { name: 'pct', label: 'Strength (1–99%)', value: '40' },
+        { name: 'name', label: 'Name', value: '' },
+      ], { okLabel: 'Save', validate: v => {
+        if (!(/^\d{1,2}$/.test(v.pct.trim()) && +v.pct >= 1)) return 'a whole number from 1 to 99';
+        const nn = asciiName(v.name).trim() || `${n} ${v.pct.trim()}`;
+        if (!/^[A-Za-z0-9 _-]{1,30}$/.test(nn)) return 'a name of letters, digits, spaces, - and _';
+        return swatches()[nn] ? `there is already a swatch called ${nn}` : '';
+      } });
+      if (got == null) return;
+      const nn = asciiName(got.name).trim() || `${n} ${got.pct.trim()}`;
+      await changeDoc(() => {
+        // right after its parent, so the list reads as a family
+        layout.swatches = Object.fromEntries(Object.entries(layout.swatches).flatMap(([k, v]) =>
+          k === n ? [[k, v], [nn, swatchRef(n, +got.pct.trim())]] : [[k, v]]));
+      });
+      tell(`${nn} is ${got.pct.trim()}% of ${n}, and follows it`);
+      after();
+    }, acts);
+    if (!grad && !tm) button('Edit…', 'Change its colour (everything wearing it follows) or its name', async () => {
       const got = await dsForm(`Swatch ${n}`, [
         { name: 'name', label: 'Name', value: n },
         { name: 'hex', label: 'Colour (#RRGGBB)', value: hx || '' },
@@ -660,4 +730,66 @@ function coloursRender() {
     });
     list.appendChild(det);
   });
+}
+
+// --- colours from a picture ----------------------------------------------------
+// InDesign's Color Theme tool, reduced to its raw sample: about five colours
+// clustered (k-means, in RGB) from a placed picture, offered to keep as
+// swatches. No Colorful / Bright / Muted variants: those invent colours the
+// picture does not have.
+/** The `k` main colours of an image, largest share first: [{hex, share}]. */
+function pictureColours(img, k = 5) {
+  const W = 96, scale = Math.min(1, W / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * scale)), h = Math.max(1, Math.round(img.naturalHeight * scale));
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  cx.drawImage(img, 0, 0, w, h);
+  const data = cx.getImageData(0, 0, w, h).data;      // throws on a picture from another site
+  const px = [];
+  for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 128) px.push([data[i], data[i + 1], data[i + 2]]);
+  if (!px.length) return [];
+  const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  // farthest-point start: the same picture gives the same colours every time
+  const cs = [px[0].slice()];
+  while (cs.length < Math.min(k, px.length)) {
+    let far = null, fd = -1;
+    px.forEach(p => { const m = Math.min(...cs.map(c => d2(p, c))); if (m > fd) { fd = m; far = p; } });
+    if (fd <= 0) break;
+    cs.push(far.slice());
+  }
+  let lab = new Array(px.length).fill(0);
+  for (let it = 0; it < 12; it++) {
+    lab = px.map(p => { let bi = 0, bd = Infinity; cs.forEach((c, j) => { const v = d2(p, c); if (v < bd) { bd = v; bi = j; } }); return bi; });
+    const sum = cs.map(() => [0, 0, 0, 0]);
+    px.forEach((p, i) => { const s = sum[lab[i]]; s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; s[3]++; });
+    sum.forEach((s, j) => { if (s[3]) cs[j] = [s[0] / s[3], s[1] / s[3], s[2] / s[3]]; });
+  }
+  const n = cs.map(() => 0);
+  lab.forEach(j => { n[j]++; });
+  return cs.map((c, j) => ({ hex: rgbToHex(c[0], c[1], c[2]).toUpperCase(), share: n[j] / px.length }))
+    .filter(c => c.share > 0).sort((a, b) => b.share - a.share);
+}
+async function coloursFromPicture(img) {
+  let cols;
+  try { cols = pictureColours(img); }
+  catch (e) { tell('this picture’s colours cannot be read here (it is served from another site)', { kind: 'error' }); return; }
+  if (!cols.length) { tell('this picture has no colours to sample'); return; }
+  const got = await dsForm('Colours from this picture', cols.map((c, i) => ({
+    name: 'c' + i, swatch: c.hex, label: `${c.hex} · ${Math.round(c.share * 100)}% of the picture`,
+    value: '', placeholder: 'a name to keep it as a swatch; empty skips it',
+  })), { okLabel: 'Add as swatches', validate: v => {
+    const names = Object.values(v).map(x => asciiName(x).trim()).filter(Boolean);
+    if (!names.length) return 'name at least one colour to keep it';
+    const bad = names.find(x => !/^[A-Za-z0-9 _-]{1,30}$/.test(x));
+    if (bad) return `"${bad}": letters, digits, spaces, - and _`;
+    const taken = names.find(x => swatches()[x]);
+    if (taken) return `there is already a swatch called ${taken}`;
+    return new Set(names).size === names.length ? '' : 'two colours have the same name';
+  } });
+  if (got == null) return;
+  const ops = cols.map((c, i) => [asciiName(got['c' + i]).trim(), c.hex]).filter(([nm]) => nm)
+    .map(([nm, hx]) => ({ verb: 'defineSwatch', args: [nm, hx] }));
+  const r = await uiOps(ops);
+  if (r) tell(`${ops.length} swatch${ops.length === 1 ? '' : 'es'} added from the picture — every colour menu offers them now`);
 }
