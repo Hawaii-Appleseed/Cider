@@ -154,13 +154,12 @@ test.describe('report templates', () => {
     await expect(frame.locator('img[src*="appleseed-logo-white"]'))
       .toHaveCount(before + 1, { timeout: 30000 });
 
-    // The Colors rail panel: the report's palette plus the published schemes,
-    // each with an Apply — the post-creation twin of the scaffold's scheme
-    // picker.
+    // The rail's Colors button opens the Swatches panel; a report with no
+    // Topic swatch is offered its colours to make one of.
     await page.click('#colors');
-    await expect(page.locator('#side-title')).toHaveText('Colors');
-    await expect(page.locator('#side-body .scheme-apply').first()).toBeVisible();
-    expect(await page.locator('#side-body .cdot').count()).toBeGreaterThan(8);
+    await expect(page.locator('#side-title')).toHaveText('Swatches');
+    await expect(page.locator('#cl-topic')).toContainText('No topic colour yet');
+    expect(await page.locator('#cl-topic .cl-chip').count()).toBeGreaterThan(0);
 
     // applyScheme retints the whole report — cover fills, hairlines, the
     // pull-quote — from the current topic colour, and one undo restores.
@@ -173,10 +172,8 @@ test.describe('report templates', () => {
     const u = await page.evaluate(() => docsync.api.undo());
     expect(u.ok).toBe(true);
     expect(await page.evaluate(() => layout.fill['page.1'])).toBe('#1E6194');
-    // The panel is a TOOL panel: renders and selection changes must not
-    // dismiss it (the selection-follow close is for the per-element colour
-    // panel only).
-    await expect(page.locator('#side-title')).toHaveText('Colors');
+    // The panel stays open through renders and selection changes.
+    await expect(page.locator('#side-title')).toHaveText('Swatches');
     // A scheme nothing offers is refused by name.
     const bad = await page.evaluate(() => docsync.api.applyScheme('mauve'));
     expect(bad.ok).toBe(false);

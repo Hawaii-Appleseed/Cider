@@ -37,9 +37,9 @@ test.describe('64 gradient swatches and fade', () => {
     await api(page, `defineSwatch('Sky', ${JSON.stringify(SKY)})`);
     const r = await page.evaluate(() => {
       const a = document.createElement('div'), b = document.createElement('div');
-      colorExtras(document, a, '', () => {}, { gradients: true });
-      colorExtras(document, b, '', () => {});
-      return [a.querySelectorAll('.ds-sw-grad').length, b.querySelectorAll('.ds-sw-grad').length];
+      colourPicker(document, a, { gradients: true });
+      colourPicker(document, b, {});
+      return [a.querySelectorAll('.swp-chip[data-value="@Sky"]').length, b.querySelectorAll('.swp-chip[data-value="@Sky"]').length];
     });
     expect(r).toEqual([1, 0]);
   });

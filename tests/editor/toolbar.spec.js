@@ -70,7 +70,7 @@ test.describe('contextual toolbar', () => {
   test('the border popover sets stroke colour and dash', async ({ page }) => {
     await addRect(page);
     await page.click('#ar-border');
-    await afterRender(page, () => page.locator('#ar-bswgrid .sw').nth(1).click());   // first palette colour
+    await afterRender(page, () => page.locator('#ar-bswgrid .swp-chip:not(.none)').first().click());   // first palette colour
     let sh = await page.evaluate(() => layout.shapes.find(x => x.id === 'tb-rect'));
     expect(sh.stroke).toBe('#6B9E78');
 
@@ -171,7 +171,7 @@ test.describe('contextual toolbar', () => {
     await expect(fill).toHaveAttribute('aria-label', 'Colour');
 
     await fill.click();
-    await afterRender(page, () => page.locator('#side-body .cdot[title="#2F3E46"]').first().click());
+    await afterRender(page, () => page.locator('#side-body .swp-chip[data-value="#2F3E46"]').first().click());
 
     expect(await page.evaluate(() => layout.fill['cover.logo'])).toBe('#2F3E46');
     // The <img> became an inline svg painted the chosen colour.
