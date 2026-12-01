@@ -82,18 +82,20 @@ const SWP_CSS = `
 .swp-h { font-size:11.5px; font-weight:600; color:#5F6D73; margin:4px 0 0; letter-spacing:.02em; }
 .swp-row { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
 .swp-ladder { display:grid; gap:4px 5px; grid-auto-flow:column; grid-template-rows:repeat(3, auto); justify-content:start; }
-.swp-chip, .swp-tool { width:var(--swp-size, 24px); height:var(--swp-size, 24px); padding:0; margin:0;
+/* .swp first: a host's own button rule (.ds-menu button: block, full width) must not win */
+.swp .swp-chip, .swp .swp-tool { display:inline-block; vertical-align:middle; flex:none; text-align:center; width:var(--swp-size, 24px); height:var(--swp-size, 24px); padding:0; margin:0;
   border:1px solid rgba(0,0,0,.18); border-radius:5px; cursor:pointer; position:relative; box-sizing:border-box;
   background:#fff; color:#2F3E46; font:13px/1 system-ui, sans-serif; }
-.swp-ladder .swp-chip.t60, .swp-ladder .swp-chip.t30 { height:calc(var(--swp-size, 24px) * .62); }
-.swp-chip:hover, .swp-tool:hover { outline:2px solid #2F3E46; outline-offset:1px; }
-.swp-chip:focus-visible, .swp-tool:focus-visible { outline:2px solid #1E6194; outline-offset:2px; }
-.swp-chip.on { outline:2px solid #52796F; outline-offset:2px; }
-.swp-chip.none { background:#fff url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 10 10%27%3E%3Cpath d=%27M1 9L9 1%27 stroke=%27%23C0392B%27/%3E%3C/svg%3E") center/100% no-repeat; }
-.swp-chip.low::after { content:""; position:absolute; right:-1px; top:-1px; width:9px; height:9px;
+.swp .swp-ladder .swp-chip.t60, .swp .swp-ladder .swp-chip.t30 { height:calc(var(--swp-size, 24px) * .62); }
+.swp .swp-chip:hover, .swp .swp-tool:hover { outline:2px solid #2F3E46; outline-offset:1px; }
+.swp .swp-chip:focus-visible, .swp .swp-tool:focus-visible { outline:2px solid #1E6194; outline-offset:2px; }
+.swp .swp-chip.on { outline:2px solid #52796F; outline-offset:2px; }
+.swp .swp-chip.none { background:#fff url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 10 10%27%3E%3Cpath d=%27M1 9L9 1%27 stroke=%27%23C0392B%27/%3E%3C/svg%3E") center/100% no-repeat; }
+.swp .swp-chip.low::after { content:""; position:absolute; right:-1px; top:-1px; width:9px; height:9px;
   border-radius:0 5px 0 0; background:linear-gradient(225deg, #C0392B 50%, transparent 50%); }
-.swp-tool.custom { overflow:hidden; background:conic-gradient(#f66,#fd6,#6f6,#6ff,#66f,#f6f,#f66); }
-.swp-tool.custom input { opacity:0; width:100%; height:100%; padding:0; border:0; cursor:pointer; }
+.swp .swp-tool.custom { overflow:hidden; background:conic-gradient(#f66,#fd6,#6f6,#6ff,#66f,#f6f,#f66); }
+.swp .swp-tool.custom input { opacity:0; width:100%; height:100%; padding:0; border:0; cursor:pointer; }
+.ds-menu .swp { --swp-size:20px; padding:2px 8px 6px; gap:5px; }
 .swp-ratio { min-height:16px; font-size:11.5px; color:#5F6D73; }
 .swp-ratio b.bad { color:#B03A2E; }
 .swp-ratio b.ok { color:#3D6B4F; }
@@ -118,7 +120,9 @@ function ensureSwpCss(d) {
  *                draws its own)
  *    against     hex the chosen colour's WORDS sit on (a text colour)
  *    on          hex of the words that sit on the chosen FILL
- *    chipClass   extra class on every chip (a host's own hooks) */
+ *    chipClass   extra class on every chip (a host's own hooks)
+ *    compact     one wrapping row, no headings, no tint ladder (a right-click
+ *                menu, which has to fit the window; the Fill panel has the rest) */
 function colourPicker(d, host, opts = {}) {
   ensureSwpCss(d);
   const onPick = opts.onPick || (() => {});
@@ -221,6 +225,19 @@ function colourPicker(d, host, opts = {}) {
   // swatches, each a column: the colour, then its 60% and 30% tints
   const names = solidSwatchNames();
   const named = new Set(names.map(n => colourHex('@' + n)).filter(Boolean));
+  if (opts.compact) {
+    const r = row();
+    const seen = new Set();
+    const add = (v, label) => { if (seen.has(v.toUpperCase()) || r.children.length >= 18) return; seen.add(v.toUpperCase()); chip(r, v, label); };
+    names.forEach(n => add('@' + n, n));
+    if (opts.gradients) Object.keys(swatches()).filter(isGradSwatch).forEach(n => add('@' + n, `${n} (gradient)`));
+    (M.palette || []).map(c => normHex(c).slice(0, 7)).filter(c => !named.has(c)).forEach(c => add(c, c));
+    recentColours().filter(v => opts.gradients || !(v.startsWith('@') && isGradSwatch(v.slice(1).replace(/\s+\d{1,3}%$/, ''))))
+      .forEach(v => add(opts.hexOnly ? (colourHex(v) || v) : v, colourLabel(v)));
+    if (opts.against || opts.on) wrap.appendChild(readout);
+    host.appendChild(wrap);
+    return wrap;
+  }
   if (names.length || (opts.gradients && Object.keys(swatches()).some(isGradSwatch))) {
     head('Swatches');
     if (names.length) {
