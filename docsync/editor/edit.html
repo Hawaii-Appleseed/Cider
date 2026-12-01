@@ -4518,7 +4518,10 @@ function menuFit(d, m) {
   const s = curScale || 1, v = menuView(d);
   m.style.transformOrigin = '0 0';
   m.style.transform = s === 1 ? '' : `scale(${1 / s})`;
-  m.style.maxHeight = Math.max(160, (v.bottom - v.top - 16) * s) + 'px';
+  // A cap of the menu's own (the endnote list's) stands when it is tighter.
+  const cap = Math.max(160, (v.bottom - v.top - 16) * s);
+  const own = parseFloat((d.defaultView || window).getComputedStyle(m).maxHeight);
+  if (!(own <= cap)) m.style.maxHeight = cap + 'px';
   m.style.overflowY = 'auto';
   (d.defaultView || window).requestAnimationFrame(() => menuKeepInView(d, m));
 }
