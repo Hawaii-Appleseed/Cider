@@ -159,10 +159,12 @@ test.describe('the Swatches panel and the topic colour', () => {
     await page.evaluate(() => changeDoc(() => deleteSwatchCore('Accent', 'Ash')));
     expect(await page.evaluate(i => boxOf(i).fill, a)).toBe('@Ash 60%');
     expect(await page.evaluate(() => Object.keys(layout.swatches))).toEqual(['Ash']);
-    // Name all: a chart's colour list is read as written by the engine
+    // Name all links a chart's colour list too (the engine resolves each
+    // item), and the chart still draws in those colours
     const n = await api(page, 'nameAllColours()');
     expect(n.ok, JSON.stringify(n)).toBe(true);
-    expect(await page.evaluate(() => layout.shapes.find(s => s.kind === 'chart').chart.colors)).toEqual(['#C0392B', '#2F3E46']);
+    expect(await page.evaluate(() => layout.shapes.find(s => s.kind === 'chart').chart.colors)).toEqual(['@C0392B', '@2F3E46']);
+    expect((await api(page, 'status()')).ok !== false).toBe(true);
     // and the panel shows each swatch with its uses
     await clickTool(page, 'colours');
     await expect(page.locator('#cl-list .cl-row[data-swatch="Ash"]')).toContainText('1 use');
@@ -223,5 +225,42 @@ test.describe('the Swatches panel and the topic colour', () => {
     await dlg.locator('[name="c0"]').fill('Logo One');
     await afterRender(page, () => dlg.locator('button', { hasText: 'Add as swatches' }).click());
     expect(await page.evaluate(() => /^#[0-9A-F]{6}$/.test((layout.swatches || {})['Logo One']))).toBe(true);
+  });
+
+  test('a chart follows the topic colour: a new one starts in it, the ramp writes its tints, a switch moves the bars', async ({ page }) => {
+    await gotoEditor(page);
+    expect((await api(page, `defineSwatch('Topic', '#52796F')`)).ok).toBe(true);
+    const c = await api(page, `addChart({ page: 3, x: 1, y: 4, w: 4, h: 3, chart: { type: 'bar', labels: ['A', 'B'], series: [{ name: 'S', data: [1, 2] }, { name: 'T', data: [2, 1] }] } })`);
+    expect(c.ok, JSON.stringify(c)).toBe(true);
+    const chartOf = () => page.evaluate(() => layout.shapes.find(s => s.kind === 'chart').chart);
+    // the Chart panel's ramp: Topic leads, and writes Topic and its tint
+    await page.evaluate(id => setSel($('out').contentDocument, [id]), c.id);
+    await settled(page);
+    await page.evaluate(() => openChartPanel(selectedChartId()));
+    await page.locator('#chartpop .ch-tab', { hasText: 'Customize' }).click();
+    const head = page.locator('#chartpop .ch-sec', { hasText: 'Series colours' });
+    if (!(await head.evaluate(el => el.classList.contains('open')))) await head.click();
+    const first = page.locator('#chartpop .tp-sw .tp-swatch').first();
+    await expect(first).toHaveAttribute('data-value', '@Topic');
+    await afterRender(page, () => first.click());
+    expect((await chartOf()).series.map(x => x.color)).toEqual(['@Topic', '@Topic 38%']);
+    // the colour inputs show the swatch's colour, not black
+    const sRow = page.locator('#chartpop .ch-colrow').filter({ has: page.locator('.ch-collab', { hasText: /^S$/ }) });
+    expect(await sRow.locator('input.ch-colsw').inputValue()).toBe('#52796f');
+    // the bars are drawn in the swatch, and follow a scheme switch
+    const barFill = () => page.evaluate(id => {
+      const g = $('out').contentDocument.querySelector(`[data-shape="${id}"]`);
+      return [...g.querySelectorAll('rect')].map(r => (r.getAttribute('fill') || '').toUpperCase()).filter(f => f.startsWith('#'));
+    }, c.id);
+    expect(await barFill()).toContain('#52796F');
+    expect((await api(page, `applyScheme('#1E6194')`)).ok).toBe(true);
+    await settled(page);
+    expect(await barFill()).toContain('#1E6194');
+    expect(await barFill()).not.toContain('#52796F');
+    // a NEW chart in a report with a Topic starts in it
+    await page.click('#chart');
+    await settled(page);
+    const fresh = await page.evaluate(() => layout.shapes.filter(s => s.kind === 'chart').slice(-1)[0].chart);
+    expect([fresh.series[0].color, (fresh.colors || [])[0]]).toContain('@Topic');
   });
 });
