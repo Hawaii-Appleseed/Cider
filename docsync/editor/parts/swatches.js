@@ -393,11 +393,12 @@ function deleteSwatchCore(name, replacement) {
 
 // --- what may wear a swatch --------------------------------------------------
 // layout.py resolves "@Name" only in a colour key it knows (resolve_swatches'
-// COLOR_KEYS) holding ONE colour; a list (a chart's colors, bandCols) and a
+// COLOR_KEYS) holding ONE colour, and in the fill map ({"page.2": …}); a list (a chart's colors, bandCols) and a
 // chart's own looks are read as written. Linking anything else would leave
 // "@Name" where the engine wants a colour.
 const LINKABLE_KEYS = new Set(['fill', 'stroke', 'color', 'shade', 'headerFill', 'headerColor', 'footerFill', 'band', 'bg']);
 const linkablePath = path => {
+  if (path.length === 2 && path[0] === 'fill') return true;   // a page's or placed element's fill
   const k = path[path.length - 1];
   return typeof k === 'string' && LINKABLE_KEYS.has(k)
     && !path.some(p => p === 'chart' || p === 'charts' || p === 'swatches');

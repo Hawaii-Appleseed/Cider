@@ -5142,6 +5142,14 @@ def resolve_swatches(raw: dict) -> dict:
             return [walk(v, f"{where}[{i}]", key) for i, v in enumerate(o)]
         return o
     out = {k: (v if k == "swatches" else walk(v, k)) for k, v in raw.items()}
+    # The page / placed-element fill map ({"page.2": "#hex", "cover.logo": …})
+    # is keyed by element id, not by a colour key, so the walk above passed
+    # over it and "@Name" there reached the renderer unresolved — though a
+    # page's fill is one the editor offers swatches for (and may be a
+    # gradient swatch: _gradient_fill_path's "fill." case).
+    if isinstance(raw.get("fill"), dict):
+        out["fill"] = {k: (one(v, f"fill.{k}") if isinstance(v, str) else v)
+                       for k, v in raw["fill"].items()}
     return out
 
 
