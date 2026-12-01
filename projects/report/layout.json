@@ -180,13 +180,13 @@
        30,
        55
       ],
-      "color": "#52796F"
+      "color": "@Topic"
      }
     ],
     "values": true,
     "legend": false,
     "grid": false,
-    "labelColor": "#4A5A61"
+    "labelColor": "@Body Grey"
    }
   },
   {
