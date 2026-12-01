@@ -264,3 +264,107 @@ test.describe('the Swatches panel and the topic colour', () => {
     expect([fresh.series[0].color, (fresh.colors || [])[0]]).toContain('@Topic');
   });
 });
+
+// Found on the live hub (editor c3ac102b892c8e40): bugs 2–6 of the check.
+test.describe('colour fixes from the live check', () => {
+  test('Border ▸ None reads as none, not as a green swatch', async ({ page }) => {
+    await swatchesOn(page);
+    const s = await api(page, `addShape({ page: 3, kind: 'rect', x: 1, y: 1, w: 2, h: 1, stroke: 'none' })`);
+    await page.evaluate(i => setSel($('out').contentDocument, [i]), s.id);
+    await settled(page);
+    await page.click('#ar-border');
+    const none = page.locator('#ar-bswgrid .swp-chip.none');
+    await expect(none).toHaveClass(/\bon\b/);
+    const bg = await none.evaluate(n => getComputedStyle(n).backgroundColor);
+    expect(bg).toBe('rgb(255, 255, 255)');
+  });
+
+  test('the Fill tray shows every swatch column', async ({ page }) => {
+    await gotoEditor(page);
+    for (let i = 0; i < 10; i++) await api(page, `defineSwatch('C${i}', '#${(i * 111111 % 999999).toString().padStart(6, '3')}')`);
+    await addBox(page, 'x');
+    await openFill(page);
+    const clipped = await page.evaluate(() => {
+      const body = $('side-body').getBoundingClientRect();
+      return [...document.querySelectorAll('#side-body .swp-ladder .swp-chip')]
+        .filter(c => { const r = c.getBoundingClientRect(); return r.right > body.right + 0.5 || r.width < 12; }).length;
+    });
+    expect(clipped).toBe(0);
+  });
+
+  test('the Fill tray follows the selection, and never paints what is no longer selected', async ({ page }) => {
+    await swatchesOn(page);
+    const a = await api(page, `addShape({ page: 3, kind: 'rect', x: 1, y: 1, w: 2, h: 1, fill: '#FFFFFF' })`);
+    const b = await api(page, `addShape({ page: 3, kind: 'rect', x: 4, y: 1, w: 2, h: 1, fill: '#FFFFFF' })`);
+    await page.evaluate(i => setSel($('out').contentDocument, [i]), a.id);
+    await settled(page);
+    await page.click('#ar-fill');
+    await expect(page.locator('#side')).toBeVisible();
+    // two things selected: the tray has nothing single to be about, and goes
+    await page.evaluate(([x, y]) => setSel($('out').contentDocument, [x, y]), [a.id, b.id]);
+    await settled(page);
+    await expect(page.locator('#side')).toBeHidden();
+    // open on A, then the selection moves without the tray hearing it: a pick is refused
+    await page.evaluate(i => setSel($('out').contentDocument, [i]), a.id);
+    await settled(page);
+    await page.click('#ar-fill');
+    await page.evaluate(i => { selIds.clear(); selIds.add(i); }, b.id);
+    await page.locator('#side-body .swp-chip[data-value="@Deep Teal"]').click();
+    await settled(page);
+    const fills = await page.evaluate(([x, y]) => [x, y].map(i => layout.shapes.find(s => s.id === i).fill), [a.id, b.id]);
+    expect(fills).toEqual(['#FFFFFF', '#FFFFFF']);
+  });
+
+  test('Delete unused in the Swatches panel deletes swatches, and keeps styles unless asked', async ({ page }) => {
+    await swatchesOn(page);
+    await page.evaluate(() => changeDoc(() => { layout.textStyles = { ...(layout.textStyles || {}), 'Zz Unused': { size: 14 } }; }));
+    await clickTool(page, 'colours');
+    await page.locator('#cl-tools button', { hasText: 'Delete unused' }).click();
+    const dlg = page.locator('dialog[open]');
+    await expect(dlg).toContainText('Delete unused swatches');
+    expect(await dlg.locator('[name="swatches"]').inputValue()).toBe('delete');
+    expect(await dlg.locator('[name="text"]').inputValue()).toBe('keep');
+    await afterRender(page, () => dlg.locator('button', { hasText: 'Delete' }).click());
+    expect(await page.evaluate(() => [Object.keys(layout.swatches || {}).length, !!layout.textStyles['Zz Unused']])).toEqual([0, true]);
+  });
+
+  test('a right-click menu keeps its screen size at any zoom and stays in view, the tall table one too', async ({ page }) => {
+    await swatchesOn(page);
+    const frame = page.frameLocator('#out');
+    const id = await addBox(page, 'menu');
+    await page.evaluate(() => setZoom('0.5', false));
+    await settled(page);
+    await frame.locator(`[data-el="${id}"]`).click({ button: 'right' });
+    const chip = frame.locator('.ds-menu .swp-chip[data-value="@Deep Teal"]');
+    await expect(chip).toBeVisible();
+    const box = await chip.boundingBox();                  // on screen
+    expect(box.width).toBeGreaterThan(17);
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => setZoom('1', false));
+    await settled(page);
+    // a table cell's menu: tall, and every item reachable inside the frame
+    await frame.locator('section.page').nth(3).scrollIntoViewIfNeeded();
+    await settled(page);
+    await page.click('#table');
+    const td = frame.locator('table.ds-table[data-el] td[data-cell]').last();
+    await td.waitFor({ state: 'attached' });
+    await td.scrollIntoViewIfNeeded();
+    await settled(page);
+    await td.click({ button: 'right' });
+    await page.waitForTimeout(100);
+    const fit = await page.evaluate(() => {
+      const d = $('out').contentDocument, w = d.defaultView, m = d.querySelector('.ds-menu:not(.ds-submenu)');
+      const r = m.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, vh: w.innerHeight, scrolls: m.scrollHeight > m.clientHeight + 1 };
+    });
+    expect(fit.top).toBeGreaterThanOrEqual(0);
+    expect(fit.bottom).toBeLessThanOrEqual(fit.vh);
+    const del = frame.locator('.ds-menu button', { hasText: /^Delete/ }).last();
+    await del.scrollIntoViewIfNeeded();
+    await expect(del).toBeInViewport();
+    // and nothing of the editor's lies over it (the page strip covers the frame's foot)
+    const bb = await del.boundingBox();
+    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).id, [bb.x + bb.width / 2, bb.y + bb.height / 2])).toBe('out');
+  });
+});
+

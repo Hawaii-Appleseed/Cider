@@ -87,7 +87,10 @@ const SWP_CSS = `
 .swp { display:flex; flex-direction:column; gap:6px; font:12px/1.3 system-ui, sans-serif; color:#2F3E46; }
 .swp-h { font-size:11.5px; font-weight:600; color:#5F6D73; margin:4px 0 0; letter-spacing:.02em; }
 .swp-row { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
-.swp-ladder { display:grid; gap:4px 5px; grid-auto-flow:column; grid-template-rows:repeat(3, auto); justify-content:start; }
+.swp-ladder { display:grid; gap:4px 5px; grid-auto-flow:column; grid-template-rows:repeat(3, auto); justify-content:start;
+  /* a column gives way down to 14px, so nine swatches fit a 250px tray */
+  grid-auto-columns:minmax(14px, var(--swp-size, 24px)); max-width:100%; }
+.swp .swp-ladder .swp-chip { width:100%; min-width:0; }
 /* .swp first: a host's own button rule (.ds-menu button: block, full width) must not win */
 .swp .swp-chip, .swp .swp-tool { display:inline-block; vertical-align:middle; flex:none; text-align:center; width:var(--swp-size, 24px); height:var(--swp-size, 24px); padding:0; margin:0;
   border:1px solid rgba(0,0,0,.18); border-radius:5px; cursor:pointer; position:relative; box-sizing:border-box;
@@ -96,10 +99,13 @@ const SWP_CSS = `
 .swp .swp-chip:hover, .swp .swp-tool:hover { outline:2px solid #2F3E46; outline-offset:1px; }
 .swp .swp-chip:focus-visible, .swp .swp-tool:focus-visible { outline:2px solid #1E6194; outline-offset:2px; }
 .swp .swp-chip.on { outline:2px solid #52796F; outline-offset:2px; }
-.swp .swp-chip.none { background:#fff url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 10 10%27%3E%3Cpath d=%27M1 9L9 1%27 stroke=%27%23C0392B%27/%3E%3C/svg%3E") center/100% no-repeat; }
+/* !important: a host's own "button.on" (the bar's sage) must not paint None as a colour */
+.swp .swp-chip.none { background:#fff url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 10 10%27%3E%3Cpath d=%27M1 9L9 1%27 stroke=%27%23C0392B%27/%3E%3C/svg%3E") center/100% no-repeat !important; }
+.swp .swp-chip { border-color:rgba(0,0,0,.18) !important; color:#2F3E46 !important; }
 .swp .swp-chip.low::after { content:""; position:absolute; right:-1px; top:-1px; width:9px; height:9px;
   border-radius:0 5px 0 0; background:linear-gradient(225deg, #C0392B 50%, transparent 50%); }
-.swp .swp-tool.custom { overflow:hidden; background:conic-gradient(#f66,#fd6,#6f6,#6ff,#66f,#f6f,#f66); }
+.swp .swp-tool.custom { overflow:hidden; background:conic-gradient(#f66,#fd6,#6f6,#6ff,#66f,#f6f,#f66) !important; }
+.swp button.swp-tool { background:#fff !important; }
 .swp .swp-tool.custom input { opacity:0; width:100%; height:100%; padding:0; border:0; cursor:pointer; }
 .ds-menu .swp { --swp-size:20px; padding:2px 8px 6px; gap:5px; }
 .swp-ratio { min-height:16px; font-size:11.5px; color:#5F6D73; }
@@ -730,8 +736,9 @@ function coloursRender() {
   });
 
   // --- tidy up, and the published palettes ---
-  const du = button('Delete unused…', 'Swatches, and styles, nothing in this report uses', () => deleteUnusedDialog().then(after), tools);
-  du.disabled = !unusedStyles().swatches.length && !Object.keys(swatches()).length;
+  const du = button('Delete unused…', 'Swatches nothing in this report uses (styles too, if you choose)',
+    () => deleteUnusedDialog({ focus: 'swatches' }).then(after), tools);
+  du.disabled = !unusedStyles().swatches.length;
   templatesInfo().then(info => {
     const pals = (info.templates || []).filter(t => (t.palette || []).length);
     if (!pals.length || !list.isConnected) return;
