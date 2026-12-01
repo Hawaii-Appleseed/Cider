@@ -1,4 +1,16 @@
 {
+ "swatches": {
+  "Topic": "#52796F",
+  "Dark Slate Grey": "#354F52",
+  "Deep Teal": "#52796F",
+  "Muted Teal": "#84A98C",
+  "Ash Grey": "#CAD2C5",
+  "Charcoal Blue": "#2F3E46",
+  "Ash Light": "#EDF1EC",
+  "Body Grey": "#4A5A61",
+  "Caption Grey": "#5F6D73",
+  "White": "#FFFFFF"
+ },
  "positions": {},
  "groups": [
   [
@@ -28,7 +40,7 @@
    "font": "Manrope",
    "weight": 800,
    "size": 16,
-   "color": "#52796F",
+   "color": "@Topic",
    "tracking": 2,
    "case": "upper"
   },
@@ -36,40 +48,40 @@
    "font": "Manrope",
    "weight": 800,
    "size": 32,
-   "color": "#2F3E46",
+   "color": "@Charcoal Blue",
    "leading": 1.12
   },
   "Subhead": {
    "font": "Manrope",
    "weight": 800,
    "size": 19,
-   "color": "#2F3E46",
+   "color": "@Charcoal Blue",
    "leading": 1.2
   },
   "Body": {
    "font": "Poppins",
    "weight": 400,
    "size": 16,
-   "color": "#4A5A61",
+   "color": "@Body Grey",
    "leading": 1.55
   },
   "Body bold": {
    "from": "Body",
    "weight": 700,
-   "color": "#2F3E46"
+   "color": "@Charcoal Blue"
   },
   "Caption": {
    "font": "Poppins",
    "weight": 600,
    "size": 15,
-   "color": "#2F3E46",
+   "color": "@Charcoal Blue",
    "leading": 1.4
   },
   "Source": {
    "font": "Poppins",
    "weight": 400,
    "size": 14,
-   "color": "#5F6D73",
+   "color": "@Caption Grey",
    "leading": 1.4
   }
  },
@@ -82,7 +94,7 @@
    "y": 0,
    "w": 8.5,
    "h": 2.55,
-   "fill": "#354F52",
+   "fill": "@Dark Slate Grey",
    "z": 0
   },
   {
@@ -93,7 +105,7 @@
    "y": 10.1,
    "w": 7.3,
    "h": 0.02,
-   "fill": "#CAD2C5",
+   "fill": "@Ash Grey",
    "z": 0
   },
   {
@@ -104,7 +116,7 @@
    "y": 2.95,
    "w": 2.3,
    "h": 1.7,
-   "fill": "#EDF1EC",
+   "fill": "@Ash Light",
    "z": 0,
    "r": 0.14
   },
@@ -116,7 +128,7 @@
    "y": 2.95,
    "w": 2.3,
    "h": 1.7,
-   "fill": "#EDF1EC",
+   "fill": "@Ash Light",
    "z": 0,
    "r": 0.14
   },
@@ -128,7 +140,7 @@
    "y": 2.95,
    "w": 2.3,
    "h": 1.7,
-   "fill": "#EDF1EC",
+   "fill": "@Ash Light",
    "z": 0,
    "r": 0.14
   },
@@ -180,7 +192,7 @@
    "style": {
     "font": "Manrope",
     "size": 16,
-    "color": "#CAD2C5",
+    "color": "@Ash Grey",
     "weight": 800,
     "tracking": 2.4
    }
@@ -205,7 +217,7 @@
    "style": {
     "font": "Manrope",
     "size": 32,
-    "color": "#FFFFFF",
+    "color": "@White",
     "weight": 800,
     "leading": 1.15
    }
@@ -221,7 +233,7 @@
    "style": {
     "font": "Manrope",
     "size": 50,
-    "color": "#52796F",
+    "color": "@Topic",
     "weight": 800,
     "leading": 1.1
    }
@@ -237,7 +249,7 @@
    "style": {
     "font": "Poppins",
     "size": 15,
-    "color": "#4A5A61",
+    "color": "@Body Grey",
     "leading": 1.4
    }
   },
@@ -252,7 +264,7 @@
    "style": {
     "font": "Manrope",
     "size": 50,
-    "color": "#52796F",
+    "color": "@Topic",
     "weight": 800,
     "leading": 1.1
    }
@@ -268,7 +280,7 @@
    "style": {
     "font": "Poppins",
     "size": 15,
-    "color": "#4A5A61",
+    "color": "@Body Grey",
     "leading": 1.4
    }
   },
@@ -283,7 +295,7 @@
    "style": {
     "font": "Manrope",
     "size": 50,
-    "color": "#52796F",
+    "color": "@Topic",
     "weight": 800,
     "leading": 1.1
    }
@@ -299,7 +311,7 @@
    "style": {
     "font": "Poppins",
     "size": 15,
-    "color": "#4A5A61",
+    "color": "@Body Grey",
     "leading": 1.4
    }
   },
@@ -314,7 +326,7 @@
    "style": {
     "font": "Manrope",
     "size": 20,
-    "color": "#2F3E46",
+    "color": "@Charcoal Blue",
     "weight": 800
    }
   },
@@ -329,7 +341,7 @@
    "style": {
     "font": "Poppins",
     "size": 16,
-    "color": "#4A5A61",
+    "color": "@Body Grey",
     "leading": 1.55
    }
   },
@@ -344,7 +356,7 @@
    "style": {
     "font": "Manrope",
     "size": 20,
-    "color": "#2F3E46",
+    "color": "@Charcoal Blue",
     "weight": 800
    }
   },
@@ -359,7 +371,7 @@
    "style": {
     "font": "Poppins",
     "size": 16,
-    "color": "#4A5A61",
+    "color": "@Body Grey",
     "leading": 1.55
    }
   },
@@ -374,7 +386,7 @@
    "style": {
     "font": "Poppins",
     "size": 15,
-    "color": "#2F3E46",
+    "color": "@Charcoal Blue",
     "leading": 1.4
    }
   },
@@ -389,7 +401,7 @@
    "style": {
     "font": "Poppins",
     "size": 14,
-    "color": "#5F6D73"
+    "color": "@Caption Grey"
    }
   },
   {
@@ -403,7 +415,7 @@
    "style": {
     "font": "Manrope",
     "size": 16,
-    "color": "#52796F",
+    "color": "@Topic",
     "weight": 800
    }
   },
@@ -418,7 +430,7 @@
    "style": {
     "font": "Poppins",
     "size": 14,
-    "color": "#5F6D73",
+    "color": "@Caption Grey",
     "align": "right"
    }
   }
