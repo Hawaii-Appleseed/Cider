@@ -4173,10 +4173,18 @@ async function applySchemeColor(to) {
   return { ok: true, from, to: TO, swapped };
 }
 
-// The rail's Colors button opens the Swatches panel (coloursRender): the
-// topic colour, the swatches and the colours not named yet, in one place. It
-// used to open a second panel of its own with the palette and the schemes.
-$('colors').onclick = () => dockShow('swatches', { toggle: true });
+// The rail's Colors button opens the Swatches panel (coloursRender: the
+// topic colour, the swatches and the colours not named yet) in the left tray,
+// as every rail tool opens its panel. It used to open a second panel of its
+// own with the palette and the schemes. The same panel is the toolbar's
+// Swatches popover and the dock's Swatches tab; it can be in one place at a
+// time, so the dock lets go of it first.
+$('colors').onclick = () => {
+  if (dockTab === 'swatches' && !$('dock-panel').hidden) dockClose();
+  const was = sidePanelTool === 'colours';
+  dockPanel('colours', 'Swatches');
+  if (!was) { coloursRender(); $('colors').classList.add('on'); }
+};
 
 
 const hasEyeDropper = () => typeof window.EyeDropper === 'function';
@@ -4316,7 +4324,7 @@ function fillRow(d, m, id) {
     // The one picker (parts/swatches.js); a plain colour keeps this fill's
     // opacity, a swatch is worn as it is.
     colourPicker(d, body, {
-      current: typeof val === 'string' ? val : '', gradients: !isLine,
+      current: typeof val === 'string' ? val : '', gradients: !isLine, compact: true,
       onPick: c => commit(c == null ? null : c.startsWith('@') ? c : c + alphaHex()),
     });
     const arow = d.createElement('label');
@@ -5275,7 +5283,7 @@ function layerMenu(d, el, e) {
         });
       };
       colourPicker(d, row, { current: shp.stroke && shp.stroke !== 'none' ? shp.stroke : '',
-        none: 'No border', onPick: c => strokePaint(c == null ? 'none' : c) });
+        none: 'No border', compact: true, onPick: c => strokePaint(c == null ? 'none' : c) });
       m.appendChild(row);
     }
     const presets = { solid: null, dashed: [0.08, 0.05], dotted: [0.02, 0.04] };
@@ -6830,6 +6838,7 @@ function undockPanel() {
   // ⌘F, because it inserts nothing and the rail is the insert rail.
   const btn = $(sidePanelTool);
   if (btn) btn.classList.remove('on');
+  if (sidePanelTool === 'colours') $('colors').classList.remove('on');   // the rail's Colors
   sidePanelTool = null;
 }
 
@@ -17699,6 +17708,8 @@ function dockLayout() {
 function dockShow(key, opts = {}) {
   const p = DOCK_BY[key];
   if (!p) return { ok: false, error: `no panel '${key}' in the dock` };
+  // The Swatches panel may be in the left tray (the rail's Colors): one place at a time.
+  if (key === 'swatches' && sidePanelTool === 'colours') closeSide();
   if (!dockOn) toggleDock(true);
   const open = !$('dock-panel').hidden;
   if (opts.toggle && open && dockTab === key) { dockClose(); return { ok: true, open: false }; }
@@ -19905,7 +19916,10 @@ $('file-loadstyles').addEventListener('click', () => {
   document.querySelectorAll('.pop:not(.docked)').forEach(p => { p.hidden = true; });
   loadStylesDialog();
 });
-$('colours').addEventListener('click', () => { const pop = $('colourspop'); if (pop.hidden) coloursRender(); togglePop(pop, $('colours')); });
+$('colours').addEventListener('click', () => {
+  if (sidePanelTool === 'colours') closeSide();     // in the left tray: bring it home first
+  const pop = $('colourspop'); if (pop.hidden) coloursRender(); togglePop(pop, $('colours'));
+});
 
 // ---------------------------------------------- styles from another report
 // InDesign's Load Styles (INDESIGN_PARITY.md 75): take text styles, object

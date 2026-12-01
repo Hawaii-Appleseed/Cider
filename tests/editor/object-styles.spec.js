@@ -89,7 +89,7 @@ test('a text box gets a Box panel: a rule, padding, columns — and the whole lo
     await expect(page.locator('#ty-boxpop')).toBeVisible();
 
     // A left rule in the palette's first colour.
-    await afterRender(page, () => page.locator('#ty-boxpop .bx-row .sw').first().click());
+    await afterRender(page, () => page.locator('#ty-boxpop .bx-row .swp-chip[data-value^="#"]').first().click());
     await afterRender(page, () => page.click('#ty-boxpop .ar-dashrow button:text("Left")'));
     let bx = await page.evaluate(id => layout.boxes.find(b => b.id === id), id);
     expect(bx.border.sides).toBe('left');

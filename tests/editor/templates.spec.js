@@ -157,7 +157,7 @@ test.describe('report templates', () => {
     // The rail's Colors button opens the Swatches panel; a report with no
     // Topic swatch is offered its colours to make one of.
     await page.click('#colors');
-    await expect(page.locator('#dock-title')).toHaveText('Swatches');
+    await expect(page.locator('#side-title')).toHaveText('Swatches');
     await expect(page.locator('#cl-topic')).toContainText('No topic colour yet');
     expect(await page.locator('#cl-topic .cl-chip').count()).toBeGreaterThan(0);
 
@@ -173,7 +173,7 @@ test.describe('report templates', () => {
     expect(u.ok).toBe(true);
     expect(await page.evaluate(() => layout.fill['page.1'])).toBe('#1E6194');
     // The panel stays open through renders and selection changes.
-    await expect(page.locator('#dock-title')).toHaveText('Swatches');
+    await expect(page.locator('#side-title')).toHaveText('Swatches');
     // A scheme nothing offers is refused by name.
     const bad = await page.evaluate(() => docsync.api.applyScheme('mauve'));
     expect(bad.ok).toBe(false);
