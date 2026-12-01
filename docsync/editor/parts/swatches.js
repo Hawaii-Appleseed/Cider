@@ -423,16 +423,32 @@ function deleteSwatchCore(name, replacement) {
 
 // --- what may wear a swatch --------------------------------------------------
 // layout.py resolves "@Name" only in a colour key it knows (resolve_swatches'
-// COLOR_KEYS) holding ONE colour, and in the fill map ({"page.2": …}); a list (a chart's colors, bandCols) and a
-// chart's own looks are read as written. Linking anything else would leave
-// "@Name" where the engine wants a colour.
-const LINKABLE_KEYS = new Set(['fill', 'stroke', 'color', 'shade', 'headerFill', 'headerColor', 'footerFill', 'band', 'bg']);
+// COLOR_KEYS, a chart's look included) holding one colour, in each item of a
+// colour list (COLOR_LIST_KEYS: a pie's slices, a style's series colours,
+// banded columns), and in the fill map ({"page.2": …}). Linking anything else
+// would leave "@Name" where the engine wants a colour.
+const LINKABLE_KEYS = new Set(['fill', 'stroke', 'color', 'shade', 'headerFill', 'headerColor', 'footerFill', 'band', 'bg',
+  'titleColor', 'labelColor', 'axisColor', 'gridColor', 'trackColor']);
+const LINKABLE_LISTS = new Set(['colors', 'seriesColors', 'bandCols']);
 const linkablePath = path => {
   if (path.length === 2 && path[0] === 'fill') return true;   // a page's or placed element's fill
+  if (path.some(p => p === 'swatches')) return false;
   const k = path[path.length - 1];
-  return typeof k === 'string' && LINKABLE_KEYS.has(k)
-    && !path.some(p => p === 'chart' || p === 'charts' || p === 'swatches');
+  if (typeof k === 'number') return LINKABLE_LISTS.has(path[path.length - 2]);
+  return typeof k === 'string' && LINKABLE_KEYS.has(k);
 };
+
+/** One step of a chart's colour ramp: `amount` (0–1) of the way to white. A
+ *  swatch steps to its own tint ("@Topic 69%"), so the chart keeps following
+ *  it; a plain colour is mixed as before. */
+function rampStep(base, amount) {
+  if (typeof base === 'string' && base.startsWith('@')) {
+    const m = /^@(.+?)(?:\s+(\d{1,3})%)?$/.exec(base.trim());
+    const pct = Math.round((m && m[2] ? +m[2] : 100) * (1 - amount));
+    return swatchRef(m ? m[1].trim() : base.slice(1), Math.max(1, pct));
+  }
+  return tint(base, amount);
+}
 
 // --- the topic colour ----------------------------------------------------------
 // A report's topic colour is the swatch called Topic: the accent that says
