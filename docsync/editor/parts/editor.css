@@ -2593,8 +2593,16 @@
   #brand { display:inline-flex; align-items:center; gap:8px; margin-right:2px; color:var(--txt); font:700 16px system-ui; letter-spacing:-.01em; }
   #brand svg { display:block; }
   #brand-sep { height:22px; margin:0 6px 0 4px; }
-  @media (max-width:900px) { #brand b, #brand-sep { display:none; } #bar { padding:0 10px; } }
-  @media (max-width:600px) { #brand { display:none; } }
+  /* The hub's bar carries more (Share, Versions, Publish, the notices): under 1300px the bar goes
+     back to its tight measures and the mark gives way, so no control leaves the window
+     (toolbar-menus.spec.js holds it at 1100px in a wide font). */
+  @media (max-width:1300px) {
+    #bar { padding:0 10px; gap:5px; }
+    #bar > button { font-size:12px; padding:0 9px; }
+    #bar > #save { padding:0 12px; }
+    #stat { font-size:12px; }
+    #brand, #brand-sep { display:none; }
+  }
   /* Undo and redo: drawn arrows. The two characters they were (U+21B6, U+21B7)
      come from whatever font has them, and here that was a thin hook a third
      the size of its button. The characters stay in the markup for a reader
