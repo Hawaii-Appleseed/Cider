@@ -1,4 +1,4 @@
-// The docked Control bar is TWO rows, --ctl-h (58px) tall: the same in every mode and with
+// The docked Control bar is TWO rows, --ctl-h (68px) tall: the same in every mode and with
 // nothing selected, at every window width. It is laid out as InDesign's Control panel is:
 // ALIGNED COLUMNS. Each column is a vertical pair, a primary field over a secondary one, the same
 // width and left edge (font over style, size over leading, X over Y …); the columns are spread
@@ -85,7 +85,7 @@ test.describe('control bar: two rows', () => {
         const g = await geometry(page);
         seen.add(g.h);
         expect(g.h, `${w} ${mode}`).toBe(g.cssH);
-        expect(g.cssH, `${w} ${mode} --ctl-h`).toBe(58);
+        expect(g.cssH, `${w} ${mode} --ctl-h`).toBe(68);
         expect(g.misfit, `${w} ${mode}: a column whose cells are not one over the other: ${g.misInfo}`).toBe(0);
         expect(g.out, `${w} ${mode}`).toEqual([]);
         expect(g.pageW, `${w} ${mode}: the page grew sideways`).toBeLessThanOrEqual(g.winW);
@@ -94,10 +94,10 @@ test.describe('control bar: two rows', () => {
         expect(await page.evaluate(() => $('ctl').scrollHeight <= $('ctl').clientHeight + 1), `${w} ${mode}: the bar overflows downward`).toBe(true);
       }
     }
-    expect([...seen]).toEqual([58]);
+    expect([...seen]).toEqual([68]);
   });
 
-  test('compact: 58px, pills about 24px, text never under 12px, every control a 24px target', async ({ page }) => {
+  test('compact: 68px, pills about 24px, text never under 12px, every control a 24px target', async ({ page }) => {
     const ids = { rect: null, text: null };
     await addRect(page); ids.rect = 'cb-rect'; ids.text = await addText(page);
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -118,7 +118,7 @@ test.describe('control bar: two rows', () => {
           .map(e => (e.id || e.className) + ' ' + getComputedStyle(e).fontSize);
         return { bad, big, small, h: Math.round($('ctl').getBoundingClientRect().height) };
       });
-      expect(r.h, mode).toBe(58);
+      expect(r.h, mode).toBe(68);
       expect(r.bad, `${mode}: controls under 24px`).toEqual([]);
       expect(r.big, `${mode}: controls over 27px`).toEqual([]);
       expect(r.small, `${mode}: text under 12px`).toEqual([]);
@@ -181,7 +181,7 @@ test.describe('control bar: two rows', () => {
         expect(r['ctl-top'], `${w} ${mode}: the top row runs off the area`).toBeGreaterThanOrEqual(0);
         expect(r.gap, `${w} ${mode}: a ${r.gap}px hole between two columns`).toBeLessThanOrEqual(110);
         expect(r.scroll, `${w} ${mode}: scrolls at a window this wide`).toBeLessThanOrEqual(0);
-        expect((await geometry(page)).h, `${w} ${mode}`).toBe(58);
+        expect((await geometry(page)).h, `${w} ${mode}`).toBe(68);
       }
     }
   });
@@ -195,7 +195,7 @@ test.describe('control bar: two rows', () => {
         return { mode: $('ctl').dataset.mode, hidden: $('cb-empty').hidden, arr: $('arrange').hidden, sel: selPage + '/' + selIds.size, parent: $('cb-empty').parentNode.className, visible: b.width > 0, left: b.left, right: bar.right - b.right, mid: (b.left + b.right) / 2, barMid: bar.width / 2 }; });
       expect(hint.visible, JSON.stringify(hint)).toBe(true);
       expect(Math.abs(hint.mid - hint.barMid), `${w}: the hint is centred`).toBeLessThanOrEqual(2);
-      expect((await geometry(page)).h).toBe(58);
+      expect((await geometry(page)).h).toBe(68);
       await page.evaluate(() => setSelPage($('out').contentDocument, 3));
       await settled(page);
       const cols = await page.evaluate(() => { const c = [...$('ctl-cols').children].map(e => e.getBoundingClientRect()), bar = $('ctl').getBoundingClientRect();
@@ -309,7 +309,7 @@ test.describe('control bar: two rows', () => {
       expect(r.over, `${mode}: something to scroll to at 390px`).toBe(true);
       expect(r.overlap, `${mode}: overlapping columns`).toBe(false);
       const g = await geometry(page);
-      expect(g.h).toBe(58);
+      expect(g.h).toBe(68);
       expect(g.pageW).toBeLessThanOrEqual(g.winW);
     }
     // the bar scrolls with the pointer's wheel, and says so by shading its edge
@@ -318,7 +318,7 @@ test.describe('control bar: two rows', () => {
     await bar.evaluate(e => { e.scrollLeft = 120; e.dispatchEvent(new Event('scroll')); });
     await expect(bar).toHaveClass(/ctl-fade-l/);
     await expect(bar).toHaveClass(/ctl-fade-r/);
-    expect((await geometry(page)).h).toBe(58);
+    expect((await geometry(page)).h).toBe(68);
     // a control that was scrolled out of sight is reachable: it scrolls into view and answers
     const kern = await barField(page, '#cb-kern');
     await kern.fill('25');
@@ -425,7 +425,7 @@ test.describe('control bar: two rows', () => {
     await page.evaluate(() => { setSelPage($('out').contentDocument, 3); });
     await settled(page);
     const g = await geometry(page);
-    expect(g.h).toBe(58);
+    expect(g.h).toBe(68);
     expect(g.out).toEqual([]);
     expect(await inRow(page, 'ar-pagelabel')).toBe('top');
     expect(await inRow(page, 'ar-fill')).toBe('bot');
@@ -442,6 +442,6 @@ test.describe('control bar: two rows', () => {
     await page.evaluate(() => toggleCtlBar(true));
     await settled(page);
     expect(await laid()).toBeGreaterThan(0);
-    expect((await geometry(page)).h).toBe(58);
+    expect((await geometry(page)).h).toBe(68);
   });
 });
