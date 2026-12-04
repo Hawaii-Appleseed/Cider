@@ -571,7 +571,11 @@ test('a text box two people edited at once is settled by a person, not by whoeve
 test('typing in a paragraph reaches A while B\'s editor is still open, with B\'s caret; Escape keeps it, and undo takes it back', async () => {
   const before = await slot(b);
   const el = b.frameLocator('#out').locator(`[data-slot="${SLOT}"]`).first();
-  await el.scrollIntoViewIfNeeded();
+  // To the middle, not merely into view: "into view" may leave the paragraph
+  // on the frame's bottom edge, under the page strip that lies over it, and
+  // the double-click then lands on a page thumbnail (it did, once the bars
+  // above grew 20px, 2026-12-04).
+  await el.evaluate(e => e.scrollIntoView({ block: 'center' }));
   await el.dblclick();
   await expect.poll(() => b.evaluate('editing'), { timeout: 10_000 }).toBe(true);
   await collapse(b, 'end');
@@ -619,7 +623,7 @@ test('both editors type in the SAME paragraph at once, each sees the other\'s wo
     // same way, harmlessly; a test that needs a stable element waits.
     await expect.poll(() => pg.evaluate('!collabRenderTimer && !renderRunning'), { timeout: 10_000 }).toBe(true);
     const el = pg.frameLocator('#out').locator(`[data-slot="${SLOT}"]`).first();
-    await el.scrollIntoViewIfNeeded();
+    await el.evaluate(e => e.scrollIntoView({ block: 'center' }));   // clear of the page strip, as above
     await el.dblclick();
     await expect.poll(() => pg.evaluate('editing'), { timeout: 10_000 }).toBe(true);
     await collapse(pg, where);
