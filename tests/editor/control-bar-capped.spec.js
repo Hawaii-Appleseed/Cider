@@ -47,7 +47,7 @@ test.describe('control bar: centred and capped', () => {
         expect(r.span, `${tag}: content ${r.span}px`).toBeLessThanOrEqual(1502);
         expect(r.scroll, `${tag}: scrolls`).toBeLessThanOrEqual(0);
         expect(r.barW, `${tag}: the bar is the window's width`).toBe(r.winW);
-        expect(r.h, tag).toBe(58);
+        expect(r.h, tag).toBe(68);
         if (w >= 1920) expect(r.span, `${tag}: content ${r.span}px should fill its 1500px area`).toBeGreaterThanOrEqual(1496);
       }
     }
@@ -109,10 +109,10 @@ test.describe('control bar: centred and capped', () => {
             const first = [...c.querySelectorAll('.ctl-cell > *')].filter(e => e.offsetParent).reduce((m, e) => Math.min(m, e.getBoundingClientRect().left), 1e9);
             minBetween = Math.min(minBetween, first - last); });
           const inside = parseFloat(getComputedStyle(document.querySelector('#ctl .ctl-cell')).columnGap);
-          return { minBetween, inside, rule: getComputedStyle(cs[cs.length - 1]).borderLeftWidth };
+          return { minBetween, inside, card: getComputedStyle(cs[cs.length - 1]).boxShadow !== 'none' && getComputedStyle(cs[cs.length - 1]).borderLeftWidth === '0px' };
         });
         expect(r.minBetween, `${w} ${mode}: groups ${r.minBetween}px apart, inside a group ${r.inside}px`).toBeGreaterThanOrEqual(r.inside * 3);
-        expect(r.rule, `${w} ${mode}: a hairline between groups`).toBe('1px');
+        expect(r.card, `${w} ${mode}: each group is a card of its own, with no rule between`).toBe(true);
       }
     }
   });
