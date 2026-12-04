@@ -2582,6 +2582,17 @@
   #bar:has(#viewpop:not([hidden])) > #view, #bar:has(#checkpop:not([hidden])) > #check,
   #bar:has(#zoompop:not([hidden])) > #zoombtn { background:var(--ctl-hover); border-color:var(--ctl-line); color:var(--txt); }
   #bar > button:focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
+  /* A roomier bar: 54px, 32px controls at 13px, Save a pill, and the app's mark at its head.
+     Same controls in the same order as before. */
+  #bar { height:54px; box-sizing:border-box; padding:0 16px; gap:6px; }
+  #bar > button { height:32px; font-size:13px; padding:0 11px; }
+  #bar > #save { border-radius:16px; padding:0 18px; box-shadow:0 1px 2px rgba(47,62,70,.18); }
+  #stat { font-size:13px; }
+  #brand { display:inline-flex; align-items:center; gap:8px; margin-right:2px; color:var(--txt); font:700 16px system-ui; letter-spacing:-.01em; }
+  #brand svg { display:block; }
+  #brand-sep { height:22px; margin:0 6px 0 4px; }
+  @media (max-width:900px) { #brand b, #brand-sep { display:none; } #bar { padding:0 10px; } }
+  @media (max-width:600px) { #brand { display:none; } }
   /* Undo and redo: drawn arrows. The two characters they were (U+21B6, U+21B7)
      come from whatever font has them, and here that was a thin hook a third
      the size of its button. The characters stay in the markup for a reader
