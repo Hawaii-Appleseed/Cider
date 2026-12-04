@@ -2699,11 +2699,47 @@
   .dsdlg-btns button:active:not(.dsdlg-ok) { background:var(--pressed); }
   #dock-icons button, #dock-head button, #pal-chips button, .pal-row, .dsdlg-btns button, #side-x, .ch-sec
         { transition:background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease); }
+  /* Motion that joins one state to the next. All of it moves or fades a thing (transform, translate,
+     opacity): nothing here lays the page out again, and nothing runs while the editor is idle. */
+  /* 1. a row of choices whose pressed chip slides (pillTrack) */
+  .pill-track { position:relative; }
+  .pill-track > button { position:relative; }
+  .pill-track::before { content:''; position:absolute; left:0; top:0; width:var(--pill-w, 0); height:var(--pill-h, 0);
+        transform:translate(var(--pill-x, 0), var(--pill-y, 0)); opacity:var(--pill-o, 0); pointer-events:none;
+        background:var(--pill-c, #2F3E46); border-radius:var(--pill-r, 7px); }
+  .pill-track.pill-live::before { transition:transform var(--dur-2) var(--ease), width var(--dur-2) var(--ease); }
+  #dock-tabs { --pill-c:var(--deep); --pill-r:13px; }
+  /* the pill passes UNDER the buttons, so an unpressed tab is clear rather than white (the panel behind
+     it is white already), and its hover is a wash the pill shows through */
+  #dock-tabs.pill-track > button:not(.on) { background:transparent; }
+  #dock-tabs.pill-track > button:not(.on):hover { background:rgba(82,121,111,.18); }
+  /* the pressed button's own fill arrives with the pill, so it never shows two chips at once */
+  .pill-track.pill-live > button.on { transition:background-color 0s var(--dur-2), border-color 0s var(--dur-2), color var(--dur-2) var(--ease) !important; }
+  /* 2. a dock panel arrives from the rail's side */
+  #dock-panel:not([hidden]) { animation:dock-in var(--dur-2) var(--ease); }
+  @keyframes dock-in { from { opacity:0; translate:14px 0; } }
+  /* 3. Save: a spinner while it is out, a tick when it came back clean */
+  #bar > #save.saving:disabled { opacity:.8; }
+  #bar > #save.saving::before { content:''; flex:none; width:10px; height:10px; border:2px solid rgba(255,255,255,.45);
+        border-top-color:#fff; border-radius:50%; animation:save-spin .7s linear infinite; }
+  #bar > #save.saved, #bar > #save.saved:disabled { background:var(--sage); border-color:var(--sage); opacity:1; }
+  #bar > #save.saved::before { content:''; flex:none; width:4px; height:9px; margin:0 3px 2px 2px; border:solid #fff; border-width:0 2px 2px 0;
+        rotate:45deg; animation:save-tick calc(var(--dur-2) * 1.75) cubic-bezier(.2,.9,.3,1.4); }
+  @keyframes save-spin { to { transform:rotate(360deg); } }
+  @keyframes save-tick { from { opacity:0; scale:.4; } }
+  /* 4. the Control bar's cards arrive one after another when the kind of thing in hand changes */
+  #ctl-cols.ctl-swap .ctl-col { animation:ctl-in var(--dur-2) var(--ease) backwards; }
+  #ctl-cols.ctl-swap .ctl-col:nth-child(2) { animation-delay:calc(var(--dur-1) / 6); }
+  #ctl-cols.ctl-swap .ctl-col:nth-child(3) { animation-delay:calc(var(--dur-1) / 3); }
+  #ctl-cols.ctl-swap .ctl-col:nth-child(4) { animation-delay:calc(var(--dur-1) / 2); }
+  #ctl-cols.ctl-swap .ctl-col:nth-child(5) { animation-delay:calc(var(--dur-1) / 1.5); }
+  #ctl-cols.ctl-swap .ctl-col:nth-child(n+6) { animation-delay:calc(var(--dur-1) / 1.2); }
+  @keyframes ctl-in { from { opacity:0; translate:0 4px; } }
   /* Reduced motion: the two durations are the whole system, so zero is all of
      it; the two standing pulses stop. */
   @media (prefers-reduced-motion:reduce) {
     :root { --dur-1:0ms; --dur-2:0ms; }
-    #agentlive, #ar-anchor.arming, #ty-anchor.arming { animation:none; }
+    #agentlive, #ar-anchor.arming, #ty-anchor.arming, #bar > #save.saving::before { animation:none; }
     .cmt.active { animation:none; }
     #stat, #present-hint { transition:none; }
   }
