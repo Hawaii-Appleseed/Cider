@@ -77,7 +77,7 @@ function measureChrome(PIECES) {
     });
   }
   const own = new Set(['leftrail', 'side', 'dock-icons', 'dock-panel']);
-  document.querySelectorAll('#leftrail button, #dock-icons button, #bar > button, #ctl button, #rail-fold, #rail-add, #side-fold, #side-x, #dock-head button, #rail-tab, #dock-tab, #focus-pill')
+  document.querySelectorAll('#leftrail button, #dock-icons button, #bar > button, #ctl button, #rail-fold, #rail-add, #side-fold, #side-x, #dock-head button, #dock-tabs button, #rail-tab, #dock-tab, #focus-pill')
     .forEach(el => {
       const cs = getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden') return;
