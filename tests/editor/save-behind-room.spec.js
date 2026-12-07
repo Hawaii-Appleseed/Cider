@@ -108,3 +108,59 @@ test.describe('a Save from a tab that is behind the room', () => {
     expect(r.putsAfter).toBe(1);               // nothing more went out
   });
 });
+
+// A newer version saved under THIS person's own login (Claude's headless editor
+// and the connector save as the person) is not "a collaborator in the room
+// saved it". 2026-12-07: a stale tab of the same person took Claude's two newer
+// versions as its own room's, moved its base up, and its next autosave dropped
+// both. Now the 409 holds autosave, says so, and sends nothing over it.
+test.describe('a 409 from a version saved under this tab\'s own login', () => {
+  test.beforeEach(async ({ page }) => { await gotoEditor(page); });
+
+  async function run(page, peers) {
+    return page.evaluate(async ({ peers }) => {
+      const saved = { collab, docStoreBase, docVersion, fetch: window.fetch, source, original, hold: hubAutosaveHold, peers: collabPeers, info: collabInfo };
+      const puts = [];
+      window.fetch = async (url, init) => {
+        if (init && init.method === 'PUT') {
+          puts.push(JSON.parse(init.body));
+          return new Response(JSON.stringify({ error: 'the document changed outside this session', version: 'v-claude', updated_by: 'devin@example.org' }),
+            { status: 409, headers: { 'content-type': 'application/json' } });
+        }
+        return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+      };
+      collab = {
+        get state() { return { phase: 'ready', status: 'live' }; },
+        files: () => ({ content: 'same words', layoutText: JSON.stringify(layout) }),
+        netFiles: () => ({ content: 'same words', layoutText: JSON.stringify(layout) }),
+        baseSha: () => 'v-old', setBaseSha() {},
+      };
+      docStoreBase = '/api/docs/o~r~p'; docVersion = 'v-old';
+      collabInfo = { ...collabInfo, login: 'Devin@Example.org' };
+      collabPeers = peers;
+      original = 'older words'; source = 'same words';
+      try {
+        const sent = await docStoreSave(JSON.stringify(layout, null, 2) + '\n', false, true);
+        return { sent, puts: puts.length, hold: hubAutosaveHold, base: docVersion, orig: original, stat: document.getElementById('stat').textContent };
+      } finally {
+        collab = saved.collab; docStoreBase = saved.docStoreBase; docVersion = saved.docVersion; window.fetch = saved.fetch;
+        source = saved.source; original = saved.original; hubAutosaveHold = saved.hold; collabPeers = saved.peers; collabInfo = saved.info;
+      }
+    }, { peers });
+  }
+
+  test('with nobody else in the room, the save is held and the stale tab keeps its old base', async ({ page }) => {
+    const r = await run(page, []);
+    expect(r.sent).toBe(false);
+    expect(r.hold).toBe(true);
+    expect(r.base).toBe('v-old');              // not moved up to the version it never saw
+    expect(r.orig).toBe('older words');        // the stale copy was not taken as the saved baseline
+    expect(r.stat).toMatch(/changed outside this session/);
+  });
+
+  test('a second tab of the same person IS in the room, so its save still counts as a peer\'s', async ({ page }) => {
+    const r = await run(page, [{ id: 2, login: 'devin@example.org', name: 'Devin' }]);
+    expect(r.sent).toBe(true);
+    expect(r.hold).toBe(false);
+  });
+});
