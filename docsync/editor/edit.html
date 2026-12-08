@@ -34704,7 +34704,32 @@ function _pilotApplyPlace(id, { x, y, w, h } = {}) {
   // a box's height with the same floor, a paragraph's as its hmin.
   if (w != null || h != null) commitSize(d, el, { w, h });
   const kept = spacerFollow(spPre, [id]);
-  return kept ? { id, kept } : { id };
+  const asked = w != null || h != null
+    ? { ...(w != null ? { w: +w } : {}), ...(h != null ? { h: +h } : {}) } : null;
+  return { id, ...(kept ? { kept } : {}), ...(asked ? { asked } : {}) };
+}
+/** place() asked for a size the page did not give — a picture keeps its
+ *  shape, a text box grows to its words — said in the answer, with the size
+ *  that does fit, instead of leaving the caller to find the overlap. */
+function _pilotSizeNote(id, asked, box) {
+  if (!asked || !box) return null;
+  const off = k => asked[k] != null && Math.abs(box[k] - asked[k]) > 0.03;
+  if (!off('w') && !off('h')) return null;
+  const r2 = n => +n.toFixed(2);
+  const pic = fitKind(id) === 'box' && !(boxOf(id) || {}).fit;
+  const why = pic ? 'the picture keeps its shape, so its height follows its width'
+    : boxOf(id) ? 'a text box is at least as tall as its words'
+    : 'the page clamped it';
+  const n = { asked, got: { w: box.w, h: box.h }, why };
+  if (pic && box.h > 0) {
+    const ratio = box.w / box.h;
+    if (asked.h != null) n.w_for_asked_h = r2(asked.h * ratio);
+    if (asked.w != null && asked.h == null) n.h_for_asked_w = r2(asked.w / ratio);
+    n.note = `asked ${asked.w ?? box.w}x${asked.h ?? box.h}in, drawn ${box.w}x${box.h}in: ${why}.`
+      + (asked.h != null ? ` For ${asked.h}in tall, use w ${n.w_for_asked_h};` : '')
+      + ` or fit(id, 'cover' | 'contain') first to make the frame take any size and crop or letterbox the picture.`;
+  } else n.note = `asked ${asked.w ?? box.w}x${asked.h ?? box.h}in, drawn ${box.w}x${box.h}in: ${why}.`;
+  return n;
 }
 // Measured AFTER render, from the fresh DOM — the truth of where the element
 // really painted (placer's clamp may have moved it from what was asked).
@@ -35164,6 +35189,15 @@ function _pilotValidateSetStyle(key, patch) {
   }
   return { ok: true };
 }
+/** setStyle's sizes are the style's own px; the bar, setType and a run's
+ *  {size=…} are points. One answer that mixes the two says which is which,
+ *  so a 24 written as px and a 24 written as pt are not taken for the same. */
+function _pilotStyleUnits(patch) {
+  const u = [];
+  if (patch && _num(patch.size)) u.push(`size ${patch.size}px = ${+(patch.size * _PT).toFixed(2)}pt`);
+  if (patch && _num(patch.tracking)) u.push(`tracking ${patch.tracking}px`);
+  return u.length ? { units: u.join(', ') + ' — setStyle takes px; setType and {size=…} in the text take points' } : {};
+}
 function _pilotApplySetStyle(key, patch) {
   // A table's type is its own `style` (setTable's style option); setStyle used to
   // refuse a table id outright, so the same words were spelled two ways.
@@ -35394,9 +35428,11 @@ function _pilotApplyDropStyle(scope, name) {
 // A text box's words live in layout.json (b.md), not content.md — setSlot
 // cannot reach them, which left a pilot able to CREATE a box but never to
 // retext one. This is that missing write.
-function _pilotValidateSetBoxText(id, md) {
+function _pilotValidateSetBoxText(id, md, opts) {
   if (!boxOf(id)) return { ok: false, error: `no text box '${id}' — check inventory()` };
   if (typeof md !== 'string') return { ok: false, error: 'setBoxText(id, markdown) — the words are one string' };
+  if (opts != null && (typeof opts !== 'object' || Array.isArray(opts)))
+    return { ok: false, error: 'setBoxText(id, md, {keepStyle}) — the third argument is an object' };
   // The endnotes section's words are only its heading — the list is generated
   // under them — so '' is a section with no heading of its own (one set as a
   // box beside it, the way every section page sets one), not an empty box.
@@ -35404,7 +35440,99 @@ function _pilotValidateSetBoxText(id, md) {
     return { ok: false, error: 'md must be non-empty — remove(id) is how a box goes away' };
   return { ok: true };
 }
-function _pilotApplySetBoxText(id, md) { boxOf(id).md = md.trim(); return { id }; }
+// A card's words carry their look in the markdown — '**[$2,000]{size=24
+// color=#1F2A44}**' — so a plain setBoxText(id, '$8,000') used to drop the
+// big bold blue and say nothing. boxRunWrap() peels the wrappers off words
+// that wear ONE run from end to end (a heading's #, **, *, ~~, [..]{attrs},
+// nested in any order); plain new words go back inside the same wrappers
+// unless opts.keepStyle is false. Anything else that would lose markup is
+// said in the answer (style_dropped), never done quietly.
+const BOX_MD_MARK = /[*_\[\]{}~\n\\`<>|]|^\s*(#|[-+>] |\d+[.)] )/;
+function boxRunWrap(md) {
+  let s = String(md || '').trim();
+  const pre = [], post = [];
+  const h = /^(#{1,6}\s+)([\s\S]+)$/.exec(s);
+  if (h && !/\n/.test(s)) { pre.push(h[1]); s = h[2]; }
+  for (let guard = 0; guard < 8; guard++) {
+    let m = /^(\*\*\*|\*\*|\*|__|_|~~)([^\n]+)\1$/.exec(s);
+    if (m && !m[2].includes(m[1])) { pre.push(m[1]); post.unshift(m[1]); s = m[2]; continue; }
+    m = /^\[([^\[\]\n]+)\]\{([^{}\n]*)\}$/.exec(s);
+    if (m) { pre.push('['); post.unshift(']{' + m[2] + '}'); s = m[1]; continue; }
+    break;
+  }
+  if (!pre.length || !s.trim() || BOX_MD_MARK.test(s)) return null;
+  return { open: pre.join(''), close: post.join(''), words: s };
+}
+const boxMdIsPlain = md => !BOX_MD_MARK.test(String(md || '').trim());
+/** The markup in md that new words would lose: run attributes ({size=…}),
+ *  bold/italic, a heading level. Empty when nothing would go. */
+function boxMarkupLost(was, now) {
+  const lost = [];
+  const attrs = s => [...String(s || '').matchAll(/\]\{([^{}]*)\}/g)].map(m => m[1].trim()).filter(Boolean);
+  const nowA = new Set(attrs(now));
+  attrs(was).forEach(a => { if (!nowA.has(a) && !lost.includes(`{${a}}`)) lost.push(`{${a}}`); });
+  if (/\*\*/.test(was) && !/\*\*/.test(now)) lost.push('bold');
+  else if (/(^|[^*])\*[^*\s]/.test(was) && !/\*/.test(now)) lost.push('italic');
+  const hw = /^\s*(#{1,6})\s/.exec(was), hn = /^\s*(#{1,6})\s/.exec(now);
+  if (hw && !hn) lost.push('heading ' + hw[1]);
+  return lost;
+}
+function _pilotApplySetBoxText(id, md, opts) {
+  const b = boxOf(id);
+  const was = b.md || '';
+  let next = md.trim();
+  const keep = !(opts && opts.keepStyle === false);
+  const wrap = keep && next && boxMdIsPlain(next) ? boxRunWrap(was) : null;
+  if (wrap) next = wrap.open + next + wrap.close;
+  b.md = next;
+  const out = { id };
+  if (wrap) {
+    out.style = 'kept';
+    out.md = next;
+    out.note = `the old words wore one style from end to end, so the new ones wear it too: ${next}`
+      + ' (pass {keepStyle: false} for plain words)';
+  } else {
+    const lost = boxMarkupLost(was, next);
+    if (lost.length) {
+      out.style = 'dropped';
+      out.style_dropped = lost;
+      out.was = was;
+      out.note = `the new words dropped the old ones' inline styling (${lost.join(', ')}); the box's markdown was: ${was}`
+        + ' — send the markup back in md, or use replaceText(id, find, replace) to change words inside it';
+    }
+  }
+  return out;
+}
+
+// replaceText(id, find, replace, {all}) — change words INSIDE a text box's
+// markdown, so the runs around them ([$2,000]{size=24 …}) keep their look.
+// find is matched against the markdown as read_report gives it; one match
+// unless all: true.
+function _pilotValidateReplaceText(id, find, rep, opts) {
+  const b = /^text\./.test(String(id || '')) || boxOf(id) ? boxOf(id) : null;
+  if (!b) return { ok: false, error: `no text box '${id}' — replaceText works on text boxes; a slot's words are edit_report / setSlot` };
+  if (typeof find !== 'string' || !find) return { ok: false, error: 'replaceText(id, find, replace) — find is the words to change, a non-empty string' };
+  if (typeof rep !== 'string') return { ok: false, error: 'replaceText(id, find, replace) — replace is a string ("" removes the words)' };
+  if (opts != null && (typeof opts !== 'object' || Array.isArray(opts))) return { ok: false, error: 'replaceText: the fourth argument is {all: true}' };
+  const md = b.md || '';
+  const n = md.split(find).length - 1;
+  if (!n) {
+    const plain = md.replace(/\]\{[^{}]*\}/g, '').replace(/[*_~\[\]#]/g, '');
+    return { ok: false, error: `'${find}' is not in ${id}'s markdown`
+      + (plain.includes(find) ? ' as written — it crosses markup there' : '') + `; its markdown is: ${md}` };
+  }
+  if (n > 1 && !(opts && opts.all)) return { ok: false, error: `'${find}' is in ${id} ${n} times — make find longer, or pass {all: true}; its markdown is: ${md}` };
+  const next = md.split(find).join(rep).trim();
+  if (!next && !isEndnotesBox(b)) return { ok: false, error: 'that would leave the box empty — remove(id) is how a box goes away' };
+  return { ok: true };
+}
+function _pilotApplyReplaceText(id, find, rep, opts) {
+  const b = boxOf(id);
+  const md = b.md || '';
+  const n = md.split(find).length - 1;
+  b.md = (opts && opts.all ? md.split(find).join(rep) : md.replace(find, () => rep)).trim();
+  return { id, replaced: opts && opts.all ? n : 1, md: b.md };
+}
 
 // describeImage(host, words, src?) — an image's alt text, where the markdown
 // keeps it (see mdImageIn). host is a text box id or a slot key; src picks one
@@ -36188,8 +36316,9 @@ const PILOT_BATCH_VERBS = {
                 apply: (id, p) => _pilotApplyEditSource(id, p) },
   addSection: { validate: (p, sl) => _pilotValidateAddSection(p, sl),
                 apply: (p, sl, md) => _pilotApplyAddSection(p, sl, md) },
-  setStyle: { validate: (k, p) => _pilotValidateSetStyle(k, p), apply: (k, p) => _pilotApplySetStyle(k, p) },
-  setBoxText: { validate: (id, m) => _pilotValidateSetBoxText(id, m), apply: (id, m) => _pilotApplySetBoxText(id, m) },
+  setStyle: { validate: (k, p) => _pilotValidateSetStyle(k, p), apply: (k, p) => ({ ..._pilotApplySetStyle(k, p), ..._pilotStyleUnits(p) }) },
+  setBoxText: { validate: (id, m, o) => _pilotValidateSetBoxText(id, m, o), apply: (id, m, o) => _pilotApplySetBoxText(id, m, o) },
+  replaceText: { validate: (i, f, r, o) => _pilotValidateReplaceText(i, f, r, o), apply: (i, f, r, o) => _pilotApplyReplaceText(i, f, r, o) },
   thread: { validate: (a, b) => _threadValidate(a, b), apply: (a, b) => _threadApply(a, b) },
   fit: { validate: (i, m, a) => _pilotValidateFit(i, m, a), apply: (i, m, a) => _pilotApplyFit(i, m, a) },
   unthread: { validate: id => (boxOf(id) && boxOf(id).next) ? { ok: true }
@@ -36987,8 +37116,12 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
         + (why ? ` — ${why}` : '') };
     }
     paintSel($('out').contentDocument);   // harmless when nothing needed it
-    const results = applied.map(a => (a.verb === 'place' || a.verb === 'addTextBox' || a.verb === 'transform')
-      ? { ...a, box: _pilotMeasure(a.id) } : a);
+    const results = applied.map(a => {
+      if (!(a.verb === 'place' || a.verb === 'addTextBox' || a.verb === 'transform')) return a;
+      const box = _pilotMeasure(a.id);
+      const sized = a.verb === 'place' ? _pilotSizeNote(a.id, a.asked, box) : null;
+      return { ...a, box, ...(sized ? { size_adjusted: sized } : {}) };
+    });
     return { ...docsync.api.status(), results };
   },
 
@@ -37010,22 +37143,27 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
     if (editing) return { ok: false, error: 'an inline text editor is open — close it first' };
     const v = _pilotValidateSetStyle(key, patch);
     if (!v.ok) return v;
-    const r = await _pilotGuarded(() => _pilotApplySetStyle(key, patch));
+    const r = await _pilotGuarded(() => ({ ..._pilotApplySetStyle(key, patch), ..._pilotStyleUnits(patch) }));
     if (r.ok === false) return r;
     return { ...docsync.api.status(), ...r };
   },
 
   /** Replace a text BOX's markdown (its words live in layout.json, out of
    *  setSlot's reach). */
-  async setBoxText(id, md) {
+  async setBoxText(id, md, opts) {
     if (editing) return { ok: false, error: 'an inline text editor is open — close it first' };
-    const v = _pilotValidateSetBoxText(id, md);
+    const v = _pilotValidateSetBoxText(id, md, opts);
     if (!v.ok) return v;
+    let r = {};
     await changeDoc(() => {
-      _pilotApplySetBoxText(id, md);
+      r = _pilotApplySetBoxText(id, md, opts);
     });
-    return { ...docsync.api.status(), id, box: _pilotMeasure(id) };
+    return { ...docsync.api.status(), ...r, id, box: _pilotMeasure(id) };
   },
+
+  /** Change words inside a text box's markdown, keeping the runs around
+   *  them: replaceText(id, find, replace, {all}). */
+  async replaceText(id, find, rep, opts) { return _pilotOne('replaceText', [id, find, rep, opts]); },
 
   /** How a picture sits in its frame: fit(id, 'cover'|'contain'|'fill'|'none'
    *  |null, align?) on a designed image or a box that is one picture. The
@@ -37522,8 +37660,12 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
       b: { x: s.x, y: s.y, w: s.w, h: s.h } }));
     boxes().forEach(bx => {
       const m = _pilotMeasure('text.' + bx.id);
+      // The STORED h is a floor, not the drawn height: words that outgrow it,
+      // or a picture box (its height follows the picture's shape), paint
+      // taller — and judging the floor missed a picture over a heading.
+      const drawnH = m ? m.h : 0.3;
       items.push({ id: 'text.' + bx.id, page: bx.page,
-        b: { x: bx.x, y: bx.y, w: bx.w, h: bx.h != null ? bx.h : (m ? m.h : 0.3) } });
+        b: { x: bx.x, y: bx.y, w: bx.w, h: bx.h != null ? Math.max(bx.h, drawnH) : drawnH } });
     });
     tables().forEach(t => {
       const m = _pilotMeasure('table.' + t.id);
