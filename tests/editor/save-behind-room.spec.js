@@ -164,3 +164,49 @@ test.describe('a 409 from a version saved under this tab\'s own login', () => {
     expect(r.hold).toBe(false);
   });
 });
+
+// The hole the 409 check above could not see (2026-12-08): a version saved while
+// this tab slept is written into the empty room by the hub as files AND base in
+// one update. The session's meta observer tells the editor of the Save while that
+// update is being applied, before onFiles hands it the new words; collabSaved's
+// markDirty used to flush the editor's OLD copy into the room right there, as the
+// tab's own edit. The room reverted, the tab adopted its own old copy over the new
+// baseline, and its next autosave sent the old layout under the new base: no 409.
+test.describe('a Save the room learns of together with new words', () => {
+  test.beforeEach(async ({ page }) => { await gotoEditor(page); });
+
+  test("the editor's older copy is not written into the room before it takes the new one in", async ({ page }) => {
+    const r = await page.evaluate(async () => {
+      const saved = { collab, docStoreBase, docVersion, source, original, layout: JSON.stringify(layout), layoutOrig };
+      const flushes = [];
+      const newer = JSON.parse(JSON.stringify(layout));
+      newer.shapes = [...(newer.shapes || []), { id: 'sClaude', kind: 'rect', page: 1, x: 1, y: 1, w: 1, h: 1 }];
+      collab = {
+        get state() { return { phase: 'ready', status: 'live' }; },
+        // The room already holds the newer version; the editor does not yet.
+        files: () => ({ content: 'newer words', layoutText: JSON.stringify(newer), layout: newer }),
+        netFiles: () => ({ content: 'newer words', layoutText: JSON.stringify(newer) }),
+        baseSha: () => 'v-claude', setBaseSha() {},
+        flush: f => { flushes.push({ content: f.content, shapes: (f.layout.shapes || []).map(s => s.id) }); return true; },
+      };
+      docStoreBase = '/api/docs/o~r~p'; docVersion = 'v-tab';
+      source = 'older words'; original = 'older words';
+      try {
+        await collabSaved('v-claude', { restored: false });
+        const during = flushes.slice();
+        // onFiles follows: the editor takes the room's words, and is then clean.
+        await collabAdopt(collab.files(), 'remote');
+        return { during, base: docVersion, dirty, sourceNow: source,
+                 stale: flushes.filter(f => f.content === 'older words').length };
+      } finally {
+        collab = saved.collab; docStoreBase = saved.docStoreBase; docVersion = saved.docVersion;
+        source = saved.source; original = saved.original; layout = JSON.parse(saved.layout); layoutOrig = saved.layoutOrig;
+      }
+    });
+    expect(r.during).toEqual([]);          // nothing written into the room while the update lands
+    expect(r.stale).toBe(0);               // and never the older copy
+    expect(r.base).toBe('v-claude');
+    expect(r.sourceNow).toBe('newer words');
+    expect(r.dirty).toBe(false);           // nothing left for an autosave to send
+  });
+});

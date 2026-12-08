@@ -25700,7 +25700,11 @@ function collabFlush() {
  *  declared (a `let` further down; the ReferenceError is what the catch is
  *  for), and while suggesting, when edits are proposals and stay out of
  *  the document exactly as renderOnce() keeps them out. */
+/** Set while collabSaved() records a Save it learned of from the room: the
+ *  editor's copy may be the one from before the update that carried it. */
+let collabNoFlush = false;
 function collabFlushDirty() {
+  if (collabNoFlush) return;
   try {
     if (collab && !(suggesting && !suggestApplying)) collab.flush(collabParaNeutralFiles());
   } catch (e) { if (!(e instanceof ReferenceError)) console.warn('[collab] flush refused:', e); }
@@ -26302,7 +26306,20 @@ async function collabSaved(sha, info) {
   }
   if (docStore()) { docVersion = sha; hubMarkSeen(sha); }
   clearDraftCache();
-  markDirty();
+  // Not a flush. The room tells us of a Save INSIDE the update that brought
+  // it (the session's meta observer runs while that update is applied), so
+  // when the same update also carried new words - a version saved while this
+  // tab slept, which the hub writes into the empty room as files and base
+  // together - the editor still holds its copy from BEFORE it, and only takes
+  // the room's in the onFiles that follows. markDirty's flush wrote that old
+  // copy back into the room as this tab's own edit: the room reverted to it,
+  // the tab adopted it over the new baseline, and its next autosave saved the
+  // old layout over the newer version under the right base, no 409
+  // (2026-12-08, conveyance-tax-game-background-card: a tab open since 19:17
+  // saved its 19:17 layout, byte for byte, over Claude's 19:36-19:38 edits).
+  // Anything typed here was flushed just before the update (beforeRemote).
+  collabNoFlush = true;
+  try { markDirty(); } finally { collabNoFlush = false; }
   if (restored) {
     sayNowAndAfterRender(hadMine
       ? (dirty
