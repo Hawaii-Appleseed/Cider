@@ -184,6 +184,10 @@
   #ctl-cols[data-mode=empty] { justify-content:safe center; gap:28px; }   /* safe: in a window narrower than the hint it starts at the left edge, where plain centring cut the page-size pill in half and no scroll could reach it */
   #ctl-cols[data-mode=empty] .ctl-col:last-child .ctl-cell { justify-content:flex-start; }
   #ctl-cols[data-mode=empty] .ctl-col { background:transparent; box-shadow:none; }   /* a hint, not a group: no card */
+  /* a few small cards (ctlSparse): gathered in the middle at their own widths, a little apart */
+  #ctl-cols.ctl-sparse { justify-content:safe center; gap:12px; }
+  #ctl-cols.ctl-sparse .ctl-col { flex-grow:0; }
+  #ctl-cols.ctl-sparse .ctl-col:last-child .ctl-cell { justify-content:flex-start; }
   /* a phone scrolls the bar: B / I / U, which show with words selected, lead it rather than sit
      four swipes along (audit3.spec.js) */
   @media (max-width:600px) { .ctl-col:has(#ty-marks) { order:-1; } }

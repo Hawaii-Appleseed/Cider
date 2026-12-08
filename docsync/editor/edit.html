@@ -17593,7 +17593,11 @@ function ctlFit() {
     let k = 0;
     const place = (def, top, bot) => {
       const col = ctlColBox(k), [t, b] = col.children;
-      const span = def[1] === null;
+      // A column whose controls all landed in ONE row holds them across both, centred: an empty
+      // row left them hugging the card's top or foot ("Position" at the bottom of its card, the
+      // align buttons at the top of theirs, 2026-12-08).
+      if (def[1] !== null && !top.length && bot.length) { top = bot; bot = []; }
+      const span = def[1] === null || !bot.length;
       col.style.setProperty('--cg', String(def[2] || 0));
       if (def[3]) col.style.setProperty('--cmax', def[3] + 'px'); else col.style.removeProperty('--cmax');
       t.classList.toggle('ctl-span', span);
@@ -17610,11 +17614,26 @@ function ctlFit() {
     });
     if (extra.length) place([[], []], [], extra);
     while (cols.children.length > k) cols.lastChild.remove();
+    ctlSparse();
   } finally {
     ctlFitting = false;
     if (ctlMO) ctlMO.takeRecords();
   }
   ctlMetrics();
+}
+/** A bar with only a few small cards (a group selected: undo, Position, align, actions) gathers
+ *  them in the middle rather than strewing four islands across the whole width; a bar its cards
+ *  fill keeps spreading them edge to edge, as the two-row layout is pinned to. */
+function ctlSparse() {
+  const cols = $('ctl-cols');
+  if (!cols || cols.dataset.mode === 'empty' || !cols.clientWidth) { if (cols) cols.classList.remove('ctl-sparse'); return; }
+  const was = cols.classList.contains('ctl-sparse');
+  cols.classList.add('ctl-sparse');                       // measured at their own widths
+  let used = 0;
+  for (const c of cols.children) used += c.getBoundingClientRect().width;
+  const sparse = cols.children.length <= 4 && used < (cols.clientWidth - 12) * 0.55;
+  if (!sparse) cols.classList.remove('ctl-sparse');
+  return sparse !== was;
 }
 let ctlMO = null;
 /** The bar's own geometry, published for what hangs under it. --ctl-bottom is where the bar
@@ -17626,6 +17645,7 @@ function ctlMetrics() {
   const root = document.documentElement;
   if (b > 0 && root.style.getPropertyValue('--ctl-bottom') !== b + 'px') root.style.setProperty('--ctl-bottom', b + 'px');
   const row = $('ctl-cols');
+  ctlSparse();
   row.classList.toggle('ctl-fade-l', row.scrollLeft > 2);
   row.classList.toggle('ctl-fade-r', row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
 }
