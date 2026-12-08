@@ -327,7 +327,8 @@ ids it returns:
 | `preflight()` | `audit()` plus `missing-image`, `low-res`, `no-alt`, `low-contrast` (WCAG AA, against what is painted behind the words) and `font-failed`, each with a `severity` — the Preflight panel's list |
 | `hyperlinks()` / `checkLinks()` / `changeLink(old, new)` / `linkBareUrls()` | every link by address with its uses and `state` (`ok`/`broken`/`unverified`/`unchecked`); `checkLinks` asks the local server; `changeLink` rewrites an address everywhere, sources too; `linkBareUrls` links bare addresses in words |
 | `getSlot(key)` / `setSlot(key, md)` | a slot's markdown, read / replaced (renderer's grammar applies) |
-| `setBoxText(id, md)` | a TEXT BOX's words — they live in layout.json, so `setSlot` cannot reach them |
+| `setBoxText(id, md, {keepStyle})` | a TEXT BOX's words — they live in layout.json, so `setSlot` cannot reach them. A card's look often lives in the md (`**[$2,000]{size=24 color=#1F2A44}**`): plain new words go back inside a style the old words wore end to end (`keepStyle: false` for plain); any other markup lost is named in the answer (`style: 'dropped'`, `style_dropped`, `was`) |
+| `replaceText(id, find, replace, {all})` | change words INSIDE a text box's markdown, so the runs around them keep their look; `find` matches the md once (or every match with `all: true`), a miss answers with the md |
 | `skew(id, deg)` / `wrap(id, side, shape)` | shear ±60° on any placed thing; a wrapped object's `shape`: `box`, `contour` (the picture's outline) or `ellipse` |
 | `defineLayer(name, {hidden, locked, rename})` / `toLayer(ids, name)` / `dropLayer(name)` | document layers, first created at the back; hidden = not drawn anywhere, locked = refuses moves |
 | `setGrid({increment, start})` | the baseline grid (pt, in); a style sits on it with `setStyle(key, {grid: true})` |
@@ -401,7 +402,7 @@ assuming the request landed verbatim. `remove`/`duplicate`/`addPage`/
 `addEndnotesSection`/`continueEndnotes` push their own history internally and
 cannot join a batch; call them singly.
 
-**`batch()` — the multi-edit fast path.** Verbs: `setSlot`, `setBoxText`, `describeImage`,
+**`batch()` — the multi-edit fast path.** Verbs: `setSlot`, `setBoxText`, `replaceText`, `describeImage`,
 `setStyle`, `place`, `transform`, `setFrame`, `setRun`, `setType`, `recolor`, `rotate`, `lock`, `group`, `ungroup`,
 `addTextBox`, `addShape`, `addChart`, `addTable`, `addSource`, `editSource`. Name an op with `as` and later ops can say `'@name'`
 wherever an id goes — a bare string, an object value, or an item of a list
