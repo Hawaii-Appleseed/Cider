@@ -367,9 +367,9 @@
       "page": 1,
       "kind": "rect",
       "x": 5.65,
-      "y": 5.57,
+      "y": 5.97,
       "w": 2.1,
-      "h": 0.012,
+      "h": 0.01,
       "fill": "#C4CBD8",
       "stroke": "none",
       "sw": 0.02,
@@ -445,7 +445,7 @@
       "page": 1,
       "kind": "rect",
       "x": 5.65,
-      "y": 5.83,
+      "y": 6.2,
       "w": 0.09,
       "h": 0.09,
       "fill": "#5B7C9F",
@@ -458,7 +458,7 @@
       "page": 1,
       "kind": "rect",
       "x": 5.65,
-      "y": 6.73,
+      "y": 7.08,
       "w": 0.09,
       "h": 0.09,
       "fill": "#5B7C9F",
@@ -701,7 +701,7 @@
       "y": 10.63,
       "w": 7.1,
       "z": 5,
-      "md": "Sources: Hawaiʻi Appleseed Census-Forecaster tax model, tax year 2028 (run Oct. 19, 2026); Hawaiʻi Dept. of Taxation, Tax Credits Claimed, tax year 2023 (Tables 4, A-5), and EITC Report, tax year 2024; Act 163 (2023). Model estimates carry sampling error.",
+      "md": "Sources: Hawaiʻi Appleseed Census-Forecaster tax model, tax year 2028 (Nov. 2026 run); Hawaiʻi Dept. of Taxation, Tax Credits Claimed, tax year 2023, and EITC Report, tax year 2024; Act 163 (2023). Model estimates carry sampling error.",
       "style": {
         "font": "Poppins",
         "size": 10.5,
@@ -747,7 +747,7 @@
       "y": 1.5,
       "w": 7.1,
       "z": 8,
-      "md": "In 2023, Act 163 doubled the state Earned Income Tax Credit (EITC) and the food/excise tax credit, and it increased the child and dependent care tax credit (CDCTC). Both expansions end after 2027. Here is where the money goes today, and who stands to lose their benefits if the expansions expire.",
+      "md": "In 2023, Act 163 doubled the state Earned Income Tax Credit (EITC) and the food/excise tax credit, and it increased the child and dependent care tax credit (CDCTC). The expansions end after 2027. Here is where the money goes today, and who stands to lose if they expire.",
       "style": {
         "font": "Poppins",
         "size": 12,
@@ -762,7 +762,7 @@
       "y": 2.26,
       "w": 2.1,
       "z": 9,
-      "md": "$76M*",
+      "md": "$83.2M",
       "style": {
         "font": "Manrope",
         "size": 28,
@@ -899,7 +899,7 @@
       "y": 9.28,
       "w": 4.5,
       "z": 18,
-      "md": "Extend the earned income, food/excise, and child and dependent care tax credits before they expire.",
+      "md": "Extend the earned income and food/excise tax credits before they expire, and protect the child and dependent care tax credit.",
       "style": {
         "font": "Poppins",
         "size": 12,
@@ -1028,7 +1028,7 @@
       "y": 3.95,
       "w": 2.1,
       "z": 6,
-      "md": "$76M*",
+      "md": "$83.2M",
       "style": {
         "font": "Manrope",
         "size": 44,
@@ -1045,7 +1045,7 @@
       "y": 3.95,
       "w": 2.1,
       "z": 6,
-      "md": "$100M+",
+      "md": "$179M",
       "style": {
         "font": "Manrope",
         "size": 44,
@@ -1110,7 +1110,7 @@
       "y": 8.47,
       "w": 1.76,
       "z": 7,
-      "md": "Raise rates on high-value and non-owner-occupied properties, and dedicate the new revenue to Hawaiian Home Lands.",
+      "md": "Modernize the tax on property sales and dedicate its revenue to the Department of Hawaiian Home Lands.",
       "style": {
         "font": "Poppins",
         "size": 12,
@@ -1125,7 +1125,7 @@
       "y": 8.47,
       "w": 1.76,
       "z": 7,
-      "md": "Extend the earned income, food/excise, and child and dependent care tax credits before they expire.",
+      "md": "Extend the earned income and food/excise tax credits before they expire, and protect the child and dependent care tax credit.",
       "style": {
         "font": "Poppins",
         "size": 12,
@@ -1140,7 +1140,7 @@
       "y": 8.47,
       "w": 1.76,
       "z": 7,
-      "md": "Tax capital gains at the same rates as ordinary income, so investment income does not receive preferential treatment.",
+      "md": "Tax capital gains at the same rates as ordinary income.",
       "style": {
         "font": "Poppins",
         "size": 12,
@@ -1200,7 +1200,7 @@
       "y": 5.78,
       "w": 1.88,
       "z": 8,
-      "md": "Act 163 expanded the earned income, food/excise, and child and dependent care credits; all expansions end after 2027.",
+      "md": "Act 163 expanded the earned income, food/excise, and child and dependent care credits; the expansions end after 2027.",
       "style": {
         "font": "Poppins",
         "size": 11,
@@ -1227,31 +1227,33 @@
       "id": "t28",
       "page": 1,
       "x": 5.87,
-      "y": 5.78,
+      "y": 6.15,
       "w": 1.88,
       "z": 8,
-      "md": "Capital gains are the profits from selling stocks, bonds, and other assets are **taxed at a maximum of 7.25%**; wages are taxed up to **13%**.",
+      "md": "Wages are taxed at up to **13%**. Profits from selling stocks, land, and other investments are **capped at 7.25%**.",
       "style": {
         "font": "Poppins",
         "size": 11,
         "color": "#4A5568",
         "leading": 1.42
-      }
+      },
+      "h": 0.65
     },
     {
       "id": "t30",
       "page": 1,
       "x": 5.87,
-      "y": 6.68,
+      "y": 7.03,
       "w": 1.88,
       "z": 8,
-      "md": "**Most local families would pay not pay higher taxes if the capital gains rate were raised.**",
+      "md": "**Most local families would pay nothing more.** A 9% cap would raise about $67M ($48M residents, $19M nonresidents).",
       "style": {
         "font": "Poppins",
         "size": 11,
         "color": "#4A5568",
         "leading": 1.42
-      }
+      },
+      "h": 0.65
     },
     {
       "id": "t24",
@@ -1321,7 +1323,7 @@
       "y": 1.82,
       "w": 6.2,
       "z": 11,
-      "md": "Local families can no longer afford to remain in Hawaiʻi , while the ultra-wealthy continue to build on their fortunes. These three tax policies would ask the wealthiest among us to pay more, without affecting working families.",
+      "md": "Local families are leaving because they can’t afford to stay, while our tax code rewards those who profit most from our islands. These three changes ask the wealthiest to pay their fair share and protect working families.",
       "style": {
         "font": "Poppins",
         "size": 12,
@@ -1494,7 +1496,7 @@
       "y": 2.35,
       "w": 2.2,
       "z": 35,
-      "md": "**{fact:wfc-eitc-loss-2028|$M}**",
+      "md": "**$40.3M**",
       "style": {
         "size": 15,
         "weight": 700,
@@ -1508,7 +1510,7 @@
       "y": 2.35,
       "w": 1.7,
       "z": 36,
-      "md": "**$34M**",
+      "md": "**$33.6M**",
       "style": {
         "size": 15,
         "weight": 700,
@@ -1522,7 +1524,7 @@
       "y": 2.68,
       "w": 2.4,
       "z": 37,
-      "md": "**State EITC** · 56%",
+      "md": "**State EITC** · 55%",
       "style": {
         "size": 10.5,
         "color": "#253551"
@@ -1535,7 +1537,7 @@
       "y": 2.68,
       "w": 1.95,
       "z": 38,
-      "md": "**Food/excise credit** · 44%",
+      "md": "**Food/excise credit** · 45%",
       "style": {
         "size": 10.5,
         "color": "#253551"
@@ -1562,7 +1564,7 @@
       "y": 4.5,
       "w": 2.1,
       "z": 14,
-      "md": "**Less for working families** in 2028 if the expansions expire.\n\nThat is **{fact:wfc-eitc-loss-2028|$M}** from the EITC and **$34M** from food/excise.\n\n*Does not include the CDCTC.",
+      "md": "**Less for working families** in 2028 if the three credits expire: **$40.3M** EITC, **$33.6M** food/excise, **$9.2M** child care credit.",
       "style": {
         "size": 12.5,
         "color": "#3D4A5C",
@@ -1573,15 +1575,16 @@
       "id": "t14",
       "page": 1,
       "x": 5.65,
-      "y": 4.52,
+      "y": 5.12,
       "w": 2.1,
       "z": 14,
-      "md": "**Estimated revenue in 2027 from the capital gains tax**, not including non-resident taxpayers.\n\nAbout **90%** would come from the top **1%** of households.",
+      "md": "2027 estimate. **92%** of the residents’ share is from the top **1%**.\n\n*Hawaiʻi Appleseed estimate, Census-Forecaster model.*",
       "style": {
         "size": 12.5,
         "color": "#3D4A5C",
         "leading": 1.4
-      }
+      },
+      "h": 0.8
     },
     {
       "id": "t47",
@@ -1644,7 +1647,7 @@
       "y": 2.92,
       "w": 2.4,
       "z": 41,
-      "md": "*Does not include the CDCTC.",
+      "md": "*Chart does not include the CDCTC ($9.2M).*",
       "style": {
         "size": 10.5,
         "color": "#4A5568",
@@ -1658,12 +1661,36 @@
       "y": 7.28,
       "w": 1.88,
       "z": 15,
-      "md": "**+ $14.8M** child and dependent care credit (CDCTC) claimed in 2023, not counted in the $76M above. [MOCKUP: 2028 loss not yet modeled]",
+      "md": "**CDCTC:** about **16,300** claimants; **$1,031** average loss per household that loses it.",
       "style": {
         "size": 11,
         "color": "#4A5568",
         "font": "Poppins",
         "leading": 1.42
+      }
+    },
+    {
+      "id": "t55",
+      "page": 1,
+      "x": 5.65,
+      "y": 4.46,
+      "w": 1,
+      "z": 16,
+      "md": "**[$130M]{size=17}**\nresidents",
+      "style": {
+        "font": "Glober"
+      }
+    },
+    {
+      "id": "t56",
+      "page": 1,
+      "x": 6.7,
+      "y": 4.46,
+      "w": 1.05,
+      "z": 16,
+      "md": "**[$49M]{size=17}**\nnonresidents",
+      "style": {
+        "font": "Glober"
       }
     }
   ],
