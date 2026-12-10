@@ -367,7 +367,7 @@
       "page": 1,
       "kind": "rect",
       "x": 5.65,
-      "y": 5.97,
+      "y": 6.2,
       "w": 2.1,
       "h": 0.01,
       "fill": "#C4CBD8",
@@ -445,7 +445,7 @@
       "page": 1,
       "kind": "rect",
       "x": 5.65,
-      "y": 6.2,
+      "y": 6.4,
       "w": 0.09,
       "h": 0.09,
       "fill": "#5B7C9F",
@@ -458,7 +458,7 @@
       "page": 1,
       "kind": "rect",
       "x": 5.65,
-      "y": 7.08,
+      "y": 7.19,
       "w": 0.09,
       "h": 0.09,
       "fill": "#5B7C9F",
@@ -1227,7 +1227,7 @@
       "id": "t28",
       "page": 1,
       "x": 5.87,
-      "y": 6.15,
+      "y": 6.35,
       "w": 1.88,
       "z": 8,
       "md": "Wages are taxed at up to **13%**. Profits from selling stocks, land, and other investments are **capped at 7.25%**.",
@@ -1243,10 +1243,10 @@
       "id": "t30",
       "page": 1,
       "x": 5.87,
-      "y": 7.03,
+      "y": 7.14,
       "w": 1.88,
       "z": 8,
-      "md": "**Most local families would pay nothing more.** A 9% cap would raise about $67M ($48M residents, $19M nonresidents).",
+      "md": "**Most local families would pay nothing more.** A 9% cap would raise about $67M: $48M residents ($42–53M) and $19M nonresidents ($14–28M).",
       "style": {
         "font": "Poppins",
         "size": 11,
@@ -1575,10 +1575,10 @@
       "id": "t14",
       "page": 1,
       "x": 5.65,
-      "y": 5.12,
+      "y": 5.3,
       "w": 2.1,
       "z": 14,
-      "md": "2027 estimate. **92%** of the residents’ share is from the top **1%**.\n\n*Hawaiʻi Appleseed estimate, Census-Forecaster model.*",
+      "md": "2027 estimates; ranges show lower or higher gains. **92%** of the residents’ share is from the top **1%**.\n*Hawaiʻi Appleseed estimate, Census-Forecaster model.*",
       "style": {
         "size": 12.5,
         "color": "#3D4A5C",
@@ -1676,7 +1676,7 @@
       "y": 4.46,
       "w": 1,
       "z": 16,
-      "md": "**[$130M]{size=17}**\nresidents",
+      "md": "**[$130M]{size=17}**\nresidents\n[$113–143M]{color=#4A5568}",
       "style": {
         "font": "Glober"
       }
@@ -1688,7 +1688,7 @@
       "y": 4.46,
       "w": 1.05,
       "z": 16,
-      "md": "**[$49M]{size=17}**\nnonresidents",
+      "md": "**[$49M]{size=17}**\nnonresidents\n[$37–76M]{color=#4A5568}",
       "style": {
         "font": "Glober"
       }
