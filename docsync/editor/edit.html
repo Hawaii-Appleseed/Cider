@@ -24206,7 +24206,7 @@ function penWire(d) {
     if (!p || p.pts.length < 2) { tell('pen put away — a path needs two points'); return; }
     const r = await changeDoc(() => _pilotApplyAddPath({ page: p.pid, points: p.pts, closed }));
     setSel($('out').contentDocument, [r.id]);
-    tell(`path drawn — ${p.pts.length} points; double-click it to move its points`);
+    tell(`path drawn — ${p.pts.length} points; double-click it to edit them`);
   };
   // The page under the POINTER, not the click's target: an editor overlay
   // (a selection ring, the stage band) can be the target and sits outside
@@ -24249,50 +24249,278 @@ function penWire(d) {
     const n = e.target.closest && e.target.closest('[data-shape]');
     const sh = n && shapeOf(n.dataset.shape);
     if (!sh || sh.kind !== 'path') return;
+    if (ptEdit && ptEdit.sh === sh) return;          // open on it already: its own double-click
     e.preventDefault(); e.stopPropagation();
     pathPointEdit(d, sh, n);
   }, true);
 }
+// ---- a path's points, edited in place ------------------------------------------
+// One session per path (ptEdit), one undo step from opening to Escape. The
+// points are held in PAGE inches while it lasts (pathToInches) and written
+// back as the shape stores them after every change, so the box follows the
+// points instead of the points drifting out of a stale box.
+//   drag a point        moves it; it snaps to the page's lines and to the
+//                       path's other points (⌘/Ctrl: no snap, Shift: straight)
+//   drag a handle       bends the curve; a smooth point's other handle keeps
+//                       in line with it (Alt: this handle alone — a cusp)
+//   click the outline   adds a point there, the curve unchanged
+//   double-click        corner <-> smooth
+//   arrows              nudge the chosen point (nudgeStep: Alt fine, Shift far)
+//   Tab / Shift-Tab     the next / previous point
+//   Alt-click, Delete   remove a point
+//   Escape, Enter, a click elsewhere   done
+let ptEdit = null;
+/** Split the curve a -> b at t (de Casteljau): the new point with both its
+ *  handles, and the two handles of a and b it shortens. Points in inches. */
+function pathSplitAt(a, b, t) {
+  const L = (p, q) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  const P0 = [a.x, a.y], P3 = [b.x, b.y];
+  if (!a.out && !b.in) { const m = L(P0, P3); return { mid: { x: m[0], y: m[1] } }; }
+  const P1 = [a.x + (a.out ? a.out[0] : 0), a.y + (a.out ? a.out[1] : 0)];
+  const P2 = [b.x + (b.in ? b.in[0] : 0), b.y + (b.in ? b.in[1] : 0)];
+  const Q0 = L(P0, P1), Q1 = L(P1, P2), Q2 = L(P2, P3), R0 = L(Q0, Q1), R1 = L(Q1, Q2), S = L(R0, R1);
+  return { aOut: [Q0[0] - P0[0], Q0[1] - P0[1]], bIn: [Q2[0] - P3[0], Q2[1] - P3[1]],
+           mid: { x: S[0], y: S[1], in: [R0[0] - S[0], R0[1] - S[1]], out: [R1[0] - S[0], R1[1] - S[1]] } };
+}
+/** The place on the outline nearest (x, y): {seg, t, dist}, seg the index of
+ *  the point the segment leaves. Sampled; a pointer is not finer than that. */
+function pathNearest(pts, closed, x, y) {
+  let best = null;
+  const n = pts.length, segs = closed && n > 2 ? n : n - 1;
+  for (let s = 0; s < segs; s++) {
+    const a = pts[s], b = pts[(s + 1) % n];
+    for (let k = 1; k < 48; k++) {
+      const m = pathSplitAt(a, b, k / 48).mid, dist = Math.hypot(m.x - x, m.y - y);
+      if (!best || dist < best.dist) best = { seg: s, t: k / 48, dist };
+    }
+  }
+  return best;
+}
+const pathSmoothAt = p => !!(p.in && p.out) && Math.abs(p.in[0] * p.out[1] - p.in[1] * p.out[0])
+  <= 0.02 * Math.hypot(...p.in) * Math.hypot(...p.out) && (p.in[0] * p.out[0] + p.in[1] * p.out[1]) < 0;
+
 function pathPointEdit(d, sh, node) {
+  if (ptEdit && ptEdit.sh === sh && node.isConnected) return;     // already open on it
+  if (ptEdit) ptEdit.done();
   if (sh.rot || sh.skew) { tell('straighten the path to move its points'); return; }
+  if (isLocked(sh.id)) { tell('unlock the path to move its points'); return; }
   const pg = node.closest('section.page');
-  d.querySelectorAll('.ds-pathdot').forEach(x => x.remove());
-  const before = JSON.stringify(sh.points);
-  const done = async () => {
-    d.querySelectorAll('.ds-pathdot').forEach(x => x.remove());
-    offEsc();
-    await step.commit({ render: JSON.stringify(sh.points) !== before });
-  };
-  // Escape ends the point editing, and only that (it used to drop the selection too).
-  const offEsc = keymap.bind(() => { done(); return true; },
-    { doc: d, scope: 'popup', inText: true, when: e => e.key === 'Escape', name: 'path points: done' });
+  const NS = 'http://www.w3.org/2000/svg';
+  const r3 = v => +(+v).toFixed(3);
+  const pts = pathToInches(sh);
+  const before = JSON.stringify([sh.points, sh.closed, sh.x, sh.y, sh.w, sh.h]);
   const step = beginChange();
-  sh.points.forEach((p, i) => {
-    const dot = d.createElement('div');
-    dot.className = 'ds-pathdot';
-    dot.title = 'Drag to move · Alt-click to remove · Esc when done';
-    dot.style.cssText = `position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;border:1.5px solid #2F80ED;`
-      + `background:#fff;border-radius:50%;z-index:99999;cursor:move;left:${sh.x + p.x * sh.w}in;top:${sh.y + p.y * sh.h}in`;
-    dot.addEventListener('pointerdown', ev => {
-      ev.preventDefault(); ev.stopPropagation();
-      if (ev.altKey) {
-        if (sh.points.length > 2) { sh.points.splice(i, 1); done(); }
-        return;
+  const closed = () => sh.closed !== false;
+  let sel = null, drag = null, last = null;
+  const S = ptEdit = { sh, pts, get sel() { return sel; }, done: null, select: null };
+
+  /** Write the points back and redraw the outline where it now is: absolute
+   *  inches, with the render's own stamps moved along so a later drag of the
+   *  whole shape starts from here. */
+  const apply = () => {
+    Object.assign(sh, pathFromInches(pts, closed()));
+    node.setAttribute('d', pathD(sh.points, sh.closed, sh.x, sh.y, sh.w, sh.h));
+    node.style.transform = '';
+    Object.assign(node.dataset, { ox: sh.x, oy: sh.y, ow: sh.w, oh: sh.h });
+  };
+  const say = () => {
+    if (sel == null) { tell(`${pts.length} points — click one, or click the outline to add one · Esc when done`); return; }
+    const p = pts[sel];
+    tell(`point ${sel + 1} of ${pts.length} — ${inShow(p.x)}in, ${inShow(p.y)}in · ${p.in || p.out ? (pathSmoothAt(p) ? 'smooth' : 'curve') : 'corner'}`
+      + ' · arrows nudge, double-click turns a corner into a curve and back');
+  };
+  const draw = () => {
+    d.querySelectorAll('.ds-pathedit').forEach(x => x.remove());
+    const H = pageBottomIn(pg), u = 1 / (DPI * zoomOf(pg));           // a screen pixel, in inches
+    const svg = d.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'ds-pathedit');
+    svg.setAttribute('viewBox', `0 0 ${PAGE_W_IN} ${H}`);
+    svg.style.cssText = `position:absolute;left:0;top:0;width:${PAGE_W_IN}in;height:${H}in;overflow:visible;pointer-events:none;z-index:99999`;
+    const mk = (tag, at, css) => {
+      const n = d.createElementNS(NS, tag);
+      for (const k in at) n.setAttribute(k, at[k]);
+      if (css) n.style.cssText = css;
+      svg.appendChild(n);
+      return n;
+    };
+    if (sel != null && pts[sel]) {
+      const p = pts[sel];
+      for (const h of ['in', 'out']) {
+        if (!p[h]) continue;
+        mk('line', { x1: p.x, y1: p.y, x2: p.x + p[h][0], y2: p.y + p[h][1], stroke: '#2F80ED', 'stroke-width': u });
+        mk('circle', { class: 'ds-pathknob', 'data-h': h, cx: p.x + p[h][0], cy: p.y + p[h][1], r: 3.5 * u,
+                       fill: '#2F80ED', stroke: '#fff', 'stroke-width': u }, 'pointer-events:all;cursor:crosshair');
       }
-      const r = pg.getBoundingClientRect(), ppi = r.width / PAGE_W_IN;
-      const move = mv => {
-        const x = (mv.clientX - r.left) / ppi, y = (mv.clientY - r.top) / ppi;
-        p.x = +((x - sh.x) / sh.w).toFixed(4); p.y = +((y - sh.y) / sh.h).toFixed(4);
-        dot.style.left = x + 'in'; dot.style.top = y + 'in';
-        node.setAttribute('d', pathD(sh.points, sh.closed, sh.x, sh.y, sh.w, sh.h));
-      };
-      const up = () => { d.removeEventListener('pointermove', move, true); d.removeEventListener('pointerup', up, true); };
-      d.addEventListener('pointermove', move, true);
-      d.addEventListener('pointerup', up, true);
+    }
+    pts.forEach((p, i) => {
+      const on = i === sel, at = { class: 'ds-pathdot' + (on ? ' on' : ''), 'data-i': i,
+        fill: on ? '#2F80ED' : '#fff', stroke: '#2F80ED', 'stroke-width': 1.5 * u };
+      // A corner is a square, a curve point a circle: what a click would turn it from.
+      const n = p.in || p.out
+        ? mk('circle', { ...at, cx: p.x, cy: p.y, r: 4.5 * u }, 'pointer-events:all;cursor:move')
+        : mk('rect', { ...at, x: p.x - 4 * u, y: p.y - 4 * u, width: 8 * u, height: 8 * u }, 'pointer-events:all;cursor:move');
+      const t = d.createElementNS(NS, 'title');
+      t.textContent = 'Drag to move · double-click: corner or curve · Alt-click removes';
+      n.appendChild(t);
     });
-    pg.appendChild(dot);
-  });
-  tell('drag a point to move it — Alt-click removes one, Esc when done');
+    pg.appendChild(svg);
+  };
+  const select = i => { sel = i == null ? null : Math.max(0, Math.min(pts.length - 1, i)); draw(); say(); };
+  S.select = select;
+  const at = e => {
+    const r = pg.getBoundingClientRect(), ppi = r.width / PAGE_W_IN;
+    return { x: (e.clientX - r.left) / ppi, y: (e.clientY - r.top) / ppi };
+  };
+  const remove = i => {
+    if (pts.length <= 2) { tell('a path keeps two points'); return; }
+    pts.splice(i, 1);
+    apply(); select(Math.min(i, pts.length - 1));
+  };
+  const toggle = i => {
+    const p = pts[i];
+    if (p.in || p.out) { delete p.in; delete p.out; }
+    else {
+      // Smooth through its neighbours: handles along the line between them,
+      // a third of the way to each.
+      const n = pts.length, prev = pts[(i - 1 + n) % n], next = pts[(i + 1) % n];
+      const end = !closed() && (i === 0 || i === n - 1);
+      const a = end && i === 0 ? p : prev, b = end && i === n - 1 ? p : next;
+      const vx = b.x - a.x, vy = b.y - a.y, len = Math.hypot(vx, vy) || 1;
+      const li = Math.hypot(p.x - prev.x, p.y - prev.y) / 3, lo = Math.hypot(next.x - p.x, next.y - p.y) / 3;
+      if (!(end && i === 0)) p.in = [r3(-vx / len * li), r3(-vy / len * li)];
+      if (!(end && i === n - 1)) p.out = [r3(vx / len * lo), r3(vy / len * lo)];
+    }
+    apply(); select(i);
+  };
+
+  // Snap targets for a point: the page's lines and its neighbours' edges (what
+  // a box snaps to), and the path's own other points.
+  const snapper = skip => {
+    const L = snapLines(d, pg, node);
+    const xs = L.xs.map(l => l.v ?? l), ys = L.ys.map(l => l.v ?? l);
+    pts.forEach((p, i) => { if (i !== skip) { xs.push(p.x); ys.push(p.y); } });
+    const near = (list, v) => {
+      let best = null;
+      for (const c of list) if (Math.abs(c - v) <= SNAP_IN && (best == null || Math.abs(c - v) < Math.abs(best - v))) best = c;
+      return best;
+    };
+    return (x, y) => { const sx = near(xs, x), sy = near(ys, y); return { x: sx ?? x, y: sy ?? y, vx: sx, hy: sy }; };
+  };
+
+  const onDown = e => {
+    if (e.button) return;
+    if (!node.isConnected) { S.done(); return; }     // the page was redrawn under it
+    const t = e.target, hit = t.closest && t.closest('.ds-pathedit [data-i], .ds-pathedit [data-h]');
+    if (hit) {
+      e.preventDefault(); e.stopPropagation();
+      if (hit.dataset.i != null) {
+        const i = +hit.dataset.i;
+        if (e.altKey) { remove(i); return; }
+        // The second press of a double-click, told here: every press redraws
+        // the dots, so the browser's own dblclick never finds the one it began on.
+        const now = Date.now(), twice = last && last.i === i && now - last.at < 450;
+        last = twice ? null : { i, at: now };
+        if (twice) { toggle(i); return; }
+        select(i);
+        drag = { kind: 'pt', i, from: at(e), was: { x: pts[i].x, y: pts[i].y }, snap: snapper(i) };
+      } else {
+        const p = pts[sel], h = hit.dataset.h, o = h === 'in' ? 'out' : 'in';
+        drag = { kind: 'h', h, o, linked: !e.altKey && pathSmoothAt(p), olen: p[o] ? Math.hypot(...p[o]) : 0 };
+      }
+      return;
+    }
+    if (t === node || (t.closest && t.closest('[data-shape]') === node)) {
+      // The outline itself: a new point where it was clicked, the curve unchanged.
+      e.preventDefault(); e.stopPropagation();
+      const q = at(e), n = pathNearest(pts, closed(), q.x, q.y);
+      if (!n || n.dist > 12 / (DPI * zoomOf(pg))) { select(null); return; }
+      const a = pts[n.seg], b = pts[(n.seg + 1) % pts.length], sp = pathSplitAt(a, b, n.t);
+      if (sp.aOut) { a.out = sp.aOut.map(r3); b.in = sp.bIn.map(r3); }
+      const m = { x: r3(sp.mid.x), y: r3(sp.mid.y), ...(sp.mid.in ? { in: sp.mid.in.map(r3), out: sp.mid.out.map(r3) } : {}) };
+      pts.splice(n.seg + 1, 0, m);
+      apply(); select(n.seg + 1);
+      drag = { kind: 'pt', i: n.seg + 1, from: q, was: { x: m.x, y: m.y }, snap: snapper(n.seg + 1) };
+      return;
+    }
+    // Anywhere else: done, and the click goes on to do what it does.
+    if (!(t.closest && t.closest('.ds-pathedit'))) S.done();
+  };
+  const onMove = e => {
+    if (!drag || !(e.buttons & 1)) return;
+    e.preventDefault(); e.stopPropagation();
+    const q = at(e);
+    if (drag.kind === 'pt') {
+      let x = drag.was.x + (q.x - drag.from.x), y = drag.was.y + (q.y - drag.from.y);
+      if (e.shiftKey) { if (Math.abs(x - drag.was.x) >= Math.abs(y - drag.was.y)) y = drag.was.y; else x = drag.was.x; }
+      let vx = null, hy = null;
+      if (!(e.metaKey || e.ctrlKey)) ({ x, y, vx, hy } = drag.snap(x, y));
+      const H = pageBottomIn(pg);
+      pts[drag.i].x = r3(Math.max(0, Math.min(PAGE_W_IN, x)));
+      pts[drag.i].y = r3(Math.max(0, Math.min(H, y)));
+      showGuides(d, pg, vx ?? null, hy ?? null);
+    } else {
+      const p = pts[sel];
+      let hx = q.x - p.x, hy = q.y - p.y;
+      if (e.shiftKey) {                     // to the nearest eighth of a turn
+        const a = Math.round(Math.atan2(hy, hx) / (Math.PI / 4)) * (Math.PI / 4), l = Math.hypot(hx, hy);
+        hx = Math.cos(a) * l; hy = Math.sin(a) * l;
+      }
+      p[drag.h] = [r3(hx), r3(hy)];
+      const l = Math.hypot(hx, hy);
+      if (drag.linked && !e.altKey && p[drag.o] && l > 0.001)
+        p[drag.o] = [r3(-hx / l * drag.olen), r3(-hy / l * drag.olen)];
+    }
+    drag.moved = true;
+    apply(); draw();
+  };
+  const onUp = () => {
+    if (!drag) return;
+    const moved = drag.moved;
+    drag = null;
+    clearGuides(d);
+    // A handle pulled back onto its point is no handle.
+    if (sel != null && pts[sel]) for (const h of ['in', 'out']) {
+      const v = pts[sel][h];
+      if (v && Math.hypot(v[0], v[1]) < 0.01) { delete pts[sel][h]; apply(); }
+    }
+    if (moved) { last = null; draw(); say(); paintSel(d); }
+  };
+  d.addEventListener('pointerdown', onDown, true);
+  d.addEventListener('pointermove', onMove, true);
+  d.addEventListener('pointerup', onUp, true);
+
+  const offKeys = keymap.bind(e => {
+    if (e.key === 'Escape' || e.key === 'Enter') { S.done(); return true; }
+    if (e.key === 'Tab') { select(sel == null ? 0 : (sel + (e.shiftKey ? -1 : 1) + pts.length) % pts.length); return true; }
+    if (sel == null) return false;
+    if (e.key === 'Delete' || e.key === 'Backspace') { remove(sel); return true; }
+    if (e.key.startsWith('Arrow')) {
+      const s = nudgeStep(e), mv = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
+      pts[sel].x = r3(Math.max(0, Math.min(PAGE_W_IN, pts[sel].x + mv[0])));
+      pts[sel].y = r3(Math.max(0, Math.min(pageBottomIn(pg), pts[sel].y + mv[1])));
+      apply(); draw(); say();
+      return true;
+    }
+    return false;
+  }, { scope: 'popup', inText: true, name: 'path points',
+       when: e => ['Escape', 'Enter', 'Tab', 'Delete', 'Backspace'].includes(e.key) || e.key.startsWith('Arrow') });
+
+  S.done = async () => {
+    if (ptEdit !== S) return;
+    ptEdit = null;
+    d.removeEventListener('pointerdown', onDown, true);
+    d.removeEventListener('pointermove', onMove, true);
+    d.removeEventListener('pointerup', onUp, true);
+    offKeys();
+    clearGuides(d);
+    d.querySelectorAll('.ds-pathedit').forEach(x => x.remove());
+    node.style.cursor = '';
+    const changed = JSON.stringify([sh.points, sh.closed, sh.x, sh.y, sh.w, sh.h]) !== before;
+    await step.commit({ render: changed });
+    if (changed) tell('path redrawn');
+  };
+  node.style.cursor = 'copy';
+  draw(); say();
 }
 
 function paintShape(d, id) {

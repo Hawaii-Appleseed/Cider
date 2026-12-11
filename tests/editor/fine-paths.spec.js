@@ -146,3 +146,121 @@ test.describe('very small moves', () => {
     await page.evaluate(() => setZoom('', false));
   });
 });
+
+// The pen's points, edited by hand: what a double-click on a path opens.
+test.describe('a path\'s points, edited in place', () => {
+  const open = async (page, opts = {}) => {
+    await gotoEditor(page);
+    const r = await page.evaluate(o => docsync.api.addPath({ page: 3, closed: true, fill: '#1F2A44', z: 30,
+      points: [{ x: 2, y: 2 }, { x: 4, y: 2 }, { x: 4, y: 4 }, { x: 2, y: 4 }], ...o }), opts);
+    const id = pid(r);
+    await page.evaluate(i => {
+      const d = $('out').contentDocument;
+      pathPointEdit(d, shapeOf(i), d.querySelector(`[data-shape="${i}"]`));
+    }, id);
+    return id;
+  };
+  const inches = (page, id) => page.evaluate(i => pathToInches(shapeOf(i)), id);
+  const frame = page => page.frameLocator('#out');
+  // Page inches -> a point on the screen, from where two of the dots are drawn.
+  const screen = async (page, x, y) => {
+    const pts = await page.evaluate(() => ptEdit.pts.map(p => ({ x: p.x, y: p.y })));
+    const c = async i => { const b = await frame(page).locator(`.ds-pathedit .ds-pathdot[data-i="${i}"]`).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+    const a = await c(0), b = await c(2), k = (b.y - a.y) / (pts[2].y - pts[0].y);
+    return { x: a.x + (x - pts[0].x) * k, y: a.y + (y - pts[0].y) * k };
+  };
+  const done = page => page.evaluate(() => ptEdit && ptEdit.done());
+
+  test('a click on the outline adds a point without changing the shape, and Delete takes it away', async ({ page }) => {
+    const id = await open(page);
+    await page.evaluate(() => $('out').contentDocument.querySelectorAll('section.page')[2].scrollIntoView({ block: 'start' }));
+    const at = await screen(page, 3, 2);                    // halfway along the top edge
+    await page.mouse.click(at.x, at.y);
+    let pts = await inches(page, id);
+    expect(pts.length).toBe(5);
+    expect(pts[1].x).toBeCloseTo(3, 1);
+    expect(pts[1].y).toBeCloseTo(2, 2);
+    expect(await page.evaluate(() => ptEdit.sel)).toBe(1);  // and it is the chosen one
+    await page.evaluate(() => $('out').contentDocument.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true })));
+    expect((await inches(page, id)).length).toBe(4);
+    await done(page);
+  });
+
+  test('arrows nudge the chosen point: a hundredth, Alt a thousandth; Tab goes to the next', async ({ page }) => {
+    const id = await open(page);
+    const key = (k, m = {}) => page.evaluate(([k, m]) =>
+      $('out').contentDocument.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...m })), [k, m]);
+    await page.evaluate(() => ptEdit.select(1));
+    await key('ArrowRight'); await key('ArrowDown', { altKey: true });
+    let pts = await inches(page, id);
+    expect([pts[1].x, pts[1].y]).toEqual([4.01, 2.001]);
+    await key('Tab');
+    expect(await page.evaluate(() => ptEdit.sel)).toBe(2);
+    await key('Escape');
+    expect(await page.evaluate(() => ptEdit)).toBe(null);
+    // The box followed the points, and it is one undo step.
+    const sh = await shape(page, id);
+    expect(sh.w).toBeCloseTo(2.01, 3);
+    await page.evaluate(() => undo());
+    await expect.poll(async () => (await inches(page, id))[1].x).toBe(4);
+  });
+
+  test('double-click turns a corner into a smooth point and back; a handle drags its twin unless Alt is held', async ({ page }) => {
+    const id = await open(page);
+    await page.evaluate(() => $('out').contentDocument.querySelectorAll('section.page')[2].scrollIntoView({ block: 'start' }));
+    const dot = frame(page).locator('.ds-pathedit .ds-pathdot[data-i="1"]');
+    await dot.dblclick();
+    let p = (await inches(page, id))[1];
+    expect(p.in && p.out).toBeTruthy();
+    expect(p.in[0] * p.out[1] - p.in[1] * p.out[0]).toBeCloseTo(0, 3);       // in line: smooth
+    // Drag the out handle: the in handle turns to stay opposite it.
+    const knob = frame(page).locator('.ds-pathknob[data-h="out"]');
+    const kb = await knob.boundingBox();
+    await page.mouse.move(kb.x + kb.width / 2, kb.y + kb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(kb.x + 60, kb.y - 50, { steps: 5 });
+    await page.mouse.up();
+    p = (await inches(page, id))[1];
+    expect(Math.abs(p.in[0] * p.out[1] - p.in[1] * p.out[0])).toBeLessThan(0.02);
+    expect(p.in[0] * p.out[0] + p.in[1] * p.out[1]).toBeLessThan(0);
+    // With Alt, this handle alone: a cusp.
+    const inWas = p.in;
+    const kb2 = await frame(page).locator('.ds-pathknob[data-h="out"]').boundingBox();
+    await page.mouse.move(kb2.x + kb2.width / 2, kb2.y + kb2.height / 2);
+    await page.keyboard.down('Alt');
+    await page.mouse.down();
+    await page.mouse.move(kb2.x - 40, kb2.y + 70, { steps: 5 });
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    p = (await inches(page, id))[1];
+    expect(p.in).toEqual(inWas);
+    // And back to a corner.
+    await frame(page).locator('.ds-pathedit .ds-pathdot[data-i="1"]').dblclick();
+    p = (await inches(page, id))[1];
+    expect(p.in || p.out).toBeFalsy();
+    await done(page);
+  });
+
+  test('a dragged point snaps to the path\'s other points, and Ctrl lets it go free', async ({ page }) => {
+    const id = await open(page, { points: [{ x: 2, y: 2 }, { x: 4, y: 2.3 }, { x: 4.4, y: 4 }, { x: 2, y: 4 }] });
+    await page.evaluate(() => $('out').contentDocument.querySelectorAll('section.page')[2].scrollIntoView({ block: 'start' }));
+    const from = await screen(page, 4, 2.3), to = await screen(page, 4.38, 2.02);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    await page.mouse.up();
+    let p = (await inches(page, id))[1];
+    expect([p.x, p.y]).toEqual([4.4, 2]);                   // onto point 3's x and point 1's y
+    const a = await screen(page, 4.4, 2), b = await screen(page, 4.37, 2.03);
+    await page.mouse.move(a.x, a.y);
+    await page.keyboard.down('Control');
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 4 });
+    await page.mouse.up();
+    await page.keyboard.up('Control');
+    p = (await inches(page, id))[1];
+    expect(p.x).not.toBe(4.4);
+    expect(p.y).not.toBe(2);
+    await done(page);
+  });
+});
