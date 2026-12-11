@@ -1012,8 +1012,11 @@ Rules that bite:
   handles resize; Escape leaves the words and keeps the box selected (the way
   to align, lock or delete it — shift-click also selects without typing);
   and while the words are open, a grip beside the box (`.ds-movegrip`; under it, it covered the next paragraph) moves
-  it without closing them. Groups still take a click to select, a second to
-  drill in, a third to type; words inside a drawing keep their double-click.
+  it without closing them. Words in a group take a click to select the
+  group and a second to type (drilled in, handles and all); a double-click
+  types at once, and from open words one click types in a grouped box
+  (2026-12-10, group-text-click.spec.js); words inside a drawing keep their
+  double-click.
   The guarantee has three nets: `docsync.check`'s IMMOVABLE TEXT (a
   `data-slot` with no `data-el` on it or above it — an error under
   `editability: strict`), the editor's own `#immov` chip and `audit()`'s

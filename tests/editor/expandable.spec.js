@@ -73,12 +73,12 @@ test.describe('expandable sections', () => {
       expect(after).toBeGreaterThan(before + 0.3);
     });
 
-  // The gesture people actually use to mean "just this one". It fires a
-  // mouseup AND a dblclick, so the drill-in and the text editor both wanted
-  // the same burst: the drill narrowed the selection, then dblclick found a
-  // solo box and opened the editor — landing in the words instead of on the
-  // handles, which is exactly what "there are no size handles" looked like.
-  test('double-clicking a grouped piece gets inside it, not into its words',
+  // The gesture people actually use to mean "just this one". It used to stop
+  // at the piece (no words) because open words once hid the resize handles,
+  // and a second double-click after a pause typed. Open words carry their
+  // handles now, so the double-click goes straight in, handles and all
+  // (group-text-click.spec.js, "I have to click a lot").
+  test('double-clicking a grouped piece opens its words, with its handles',
     async ({ page }) => {
       const { btn } = await addPair(page);
       const frame = page.frameLocator('#out');
@@ -87,19 +87,13 @@ test.describe('expandable sections', () => {
       await settled(page);
       await el.click();                       // the group
       await settled(page);
-      await el.dblclick();                    // get inside
+      await el.dblclick();                    // inside, and into the words
       await settled(page);
 
       expect(await page.evaluate(() => [...selIds])).toEqual([`text.${btn.id}`]);
-      expect(await page.evaluate(() => !!editing)).toBe(false);
-      await expect(frame.locator('.ds-handles')).toHaveCount(1);
-
-      // editing the words is still reachable — one more double-click, once
-      // the piece is already the selection on its own
-      await page.waitForTimeout(900);         // past the just-drilled window
-      await el.dblclick();
-      await settled(page);
       expect(await page.evaluate(() => !!editing)).toBe(true);
+      await expect(frame.locator('.ds-handles')).toHaveCount(1);
+      await expect(frame.locator('.ds-handles .ds-h-e')).toHaveCount(1);
     });
 
   // The chevron is drawn art the person placing the button can restyle —
