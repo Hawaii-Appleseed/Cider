@@ -24148,7 +24148,9 @@ function _nudgeApply(ids, dx, dy) {
 function _pilotApplyAddPath(o = {}) {
   const { page, fill, stroke, sw, z } = o;
   const { points, closed, rings } = pathSpec(o);
-  const pid = page != null ? page : visiblePageId();
+  // The page as the layout stores it: a pilot that says "1" for page 1 made a
+  // path no page owned — saved, never listed (addShape's rule, _pilotPageId).
+  const pid = page != null ? _pilotPageId(page) : visiblePageId();
   const id = freeShapeId('path');
   const geo = pathFromInches(points, closed, rings);
   layout.shapes.push(wearDefaults('shape', { id, page: pid, kind: 'path', ...geo,
@@ -35456,7 +35458,7 @@ function _pilotMeasure(id) {
   try {
     const sh = shapeOf(id);
     const b = sh ? shapeBox(el, pg) : inchBox(el, pg);
-    return { x: +b.x.toFixed(2), y: +b.y.toFixed(2), w: +b.w.toFixed(2), h: +b.h.toFixed(2) };
+    return { x: +b.x.toFixed(3), y: +b.y.toFixed(3), w: +b.w.toFixed(3), h: +b.h.toFixed(3) };
   } catch (err) { return null; }         // report the op without geometry
 }
 
@@ -36649,7 +36651,9 @@ async function _pilotArrange(ids, o, run) {
     const pg = el && (el.closest('section.page') || d2.querySelector('section.page'));
     if (!el) continue;
     const b = shapeOf(id) ? shapeBox(el, pg) : inchBox(el, pg);
-    boxes[id] = { x: +b.x.toFixed(2), y: +b.y.toFixed(2), w: +b.w.toFixed(2), h: +b.h.toFixed(2) };
+    // Thousandths, as positions are stored: an answer that says 1.25 for a
+    // place at 1.253 reads as the move not having held.
+    boxes[id] = { x: +b.x.toFixed(3), y: +b.y.toFixed(3), w: +b.w.toFixed(3), h: +b.h.toFixed(3) };
   }
   return { ...docsync.api.status(), boxes, key: keyOf() };
 }
