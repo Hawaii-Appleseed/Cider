@@ -179,9 +179,13 @@ def _f(v):
     return round(float(v), 4)
 
 
-def path_d(points, closed, x, y, w, h) -> str:
+def path_d(points, closed, x, y, w, h, rings=None) -> str:
     """A pen path's points (fractions of its box) as SVG path data in inches.
-    A segment is a curve when either end has a handle, a line otherwise."""
+    A segment is a curve when either end has a handle, a line otherwise.
+    `rings` are further closed outlines of the same shape, in the same box:
+    the hole of a ring, the second island of a flattened Pathfinder result."""
+    if rings:
+        return path_d(points, closed, x, y, w, h) + "".join(path_d(r, True, x, y, w, h) for r in rings)
     P = lambda px, py: f"{_f(x + px * w)} {_f(y + py * h)}"
     pts = list(points or [])
     if not pts:
@@ -220,7 +224,7 @@ def part_d(p: dict, X, Y, W, H) -> str:
                if k == "arrow" else polygon_points(x, y, w, h, p.get("sides", 6))
                if k == "polygon" else star_points(x, y, w, h, p.get("points", 5), p.get("inner", 0.5)))
         return "M" + "L".join(f"{_f(a)} {_f(b)}" for a, b in pts) + "Z"
-    return path_d(p.get("points"), p.get("closed", True), x, y, w, h)
+    return path_d(p.get("points"), p.get("closed", True), x, y, w, h, p.get("rings"))
 
 
 def _check_points(pts, where: str) -> None:
@@ -240,6 +244,15 @@ def _check_points(pts, where: str) -> None:
                 raise LayoutError(f"{w}.{k}: a handle is [dx, dy]")
             for v in hdl or []:
                 _num(v, f"{w}.{k}")
+
+
+def _check_rings(rings, where: str) -> None:
+    if rings is None:
+        return
+    if not isinstance(rings, list) or not rings:
+        raise LayoutError(f"{where}.rings: a list of further outlines, each a list of points")
+    for i, r in enumerate(rings):
+        _check_points(r, f"{where}.rings[{i}]")
 
 
 def _check_drawing(s: dict, where: str) -> None:
@@ -265,6 +278,7 @@ def _check_drawing(s: dict, where: str) -> None:
         raise LayoutError(f"{where}.corner must be one of {', '.join(CORNERS)}")
     if s.get("kind") == "path":
         _check_points(s.get("points"), where)
+        _check_rings(s.get("rings"), where)
         if s.get("closed") is not None and not isinstance(s["closed"], bool):
             raise LayoutError(f"{where}.closed: true or false")
     if s.get("kind") == "compound":
@@ -281,6 +295,7 @@ def _check_drawing(s: dict, where: str) -> None:
                 _num(p.get(k), f"{w}.{k}")
             if p["kind"] == "path":
                 _check_points(p.get("points"), w)
+                _check_rings(p.get("rings"), w)
 LINE_ENDS = ("none", "start", "end", "both")
 
 # --- charts ---------------------------------------------------------------
@@ -8232,8 +8247,10 @@ class Layout:
             # chart's arrangement (data-ox/oy/ow/oh).
             o = f' data-ox="{x}" data-oy="{y}" data-ow="{w}" data-oh="{h}"'
             if s["kind"] == "path":
-                return (f'<path d="{path_d(s["points"], s.get("closed"), x, y, w, h)}"'
-                        f'{o} {common}/>')
+                # Several outlines fill even-odd: one inside another is a hole.
+                rule = ' fill-rule="evenodd"' if s.get("rings") else ""
+                return (f'<path d="{path_d(s["points"], s.get("closed"), x, y, w, h, s.get("rings"))}"'
+                        f'{rule}{o} {common}/>')
             parts = s["parts"]
             ds = [part_d(p, x, y, w, h) for p in parts]
             op, sid = s["op"], s["id"]

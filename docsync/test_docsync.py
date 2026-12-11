@@ -4689,6 +4689,13 @@ check_eq("an override naming no shared-layout item on that page is refused",
 check_eq("a pen path: lines where there are no handles, a curve where there are",
          path_d([{"x": 0, "y": 1}, {"x": 0.5, "y": 0, "out": [0.25, 0]}, {"x": 1, "y": 1}], True, 1, 1, 2, 1),
          "M1.0 2.0L2.0 1.0C2.5 1.0 3.0 2.0 3.0 2.0L1.0 2.0Z")
+check_eq("a path's further outlines are drawn closed after it, in the same box",
+         path_d([{"x": 0, "y": 0}, {"x": 1, "y": 0}, {"x": 1, "y": 1}], True, 0, 0, 2, 2,
+                [[{"x": 0.6, "y": 0.2}, {"x": 0.8, "y": 0.2}, {"x": 0.8, "y": 0.4}]]),
+         "M0.0 0.0L2.0 0.0L2.0 2.0L0.0 0.0ZM1.2 0.4L1.6 0.4L1.6 0.8L1.2 0.4Z")
+check_eq("a path's rings are lists of points",
+         "rings" in _layout_error({"shapes": [{"id": "p", "page": 1, "kind": "path", "x": 1, "y": 1, "w": 1, "h": 1,
+                                               "points": [{"x": 0, "y": 0}, {"x": 1, "y": 1}], "rings": [[{"x": 0}]]}]}), True)
 check_eq("a Pathfinder part is path data in its own box",
          part_d({"kind": "rect", "x": 0.5, "y": 0, "w": 0.5, "h": 1}, 0, 0, 2, 2), "M1.0 0.0H2.0V2.0H1.0Z")
 _cmp = {"id": "c", "page": 1, "kind": "compound", "x": 1, "y": 1, "w": 2, "h": 2,

@@ -5498,6 +5498,11 @@ function layerMenu(d, el, e) {
         }
       });
     });
+    if (one && (one.kind === 'compound' || (PART_KINDS.includes(one.kind) && one.kind !== 'path')) && !isLocked(id) && !masterItemOf(id))
+      item(one.kind === 'compound' ? 'Flatten to one path' : 'Convert to a path', async () => {
+        const r = await uiVerb('flatten', id);
+        if (r) { setSel($('out').contentDocument, [id]); tell(`a path of ${r.points} points${r.rings ? ` and ${r.rings} more outline${r.rings > 1 ? 's' : ''}` : ''} — double-click it to edit them`); }
+      });
     if (one && one.kind === 'compound') item('Release compound', async () => {
       const r = await uiVerb('release', id);
       if (r) setSel($('out').contentDocument, r.released);
@@ -23838,7 +23843,8 @@ const ptsAttr = pts => pts.map(p => p.map(v => +v.toFixed(4)).join(',')).join(' 
 // moves and resizes as any shape does); the twin of layout.path_d draws it
 // live while points are dragged. A `compound` is Pathfinder over parts.
 const PART_KINDS = ['rect', 'ellipse', 'triangle', 'arrow', 'path', 'polygon', 'star'];
-function pathD(points, closed, x, y, w, h) {
+function pathD(points, closed, x, y, w, h, rings) {
+  if (rings && rings.length) return pathD(points, closed, x, y, w, h) + rings.map(r => pathD(r, true, x, y, w, h)).join('');
   const f = v => +(+v).toFixed(4);
   const P = (px, py) => `${f(x + px * w)} ${f(y + py * h)}`;
   if (!points || !points.length) return '';
@@ -23855,25 +23861,34 @@ function pathD(points, closed, x, y, w, h) {
 }
 /** Page-inch points (with handles in inches) -> a path shape's box and its
  *  points as fractions of it. */
-function pathFromInches(pts, closed) {
-  const xs = pts.flatMap(p => [p.x]), ys = pts.flatMap(p => [p.y]);
+function pathFromInches(pts, closed, rings) {
+  rings = (rings || []).filter(r => r && r.length > 1);
+  const every = [pts, ...rings].flat();
+  const xs = every.map(p => p.x), ys = every.map(p => p.y);
   const x0 = Math.min(...xs), y0 = Math.min(...ys);
   const w = Math.max(0.1, Math.max(...xs) - x0), h = Math.max(0.1, Math.max(...ys) - y0);
   const fr = (v, o, n) => +((v - o) / n).toFixed(4);
+  const frac = list => list.map(p => {
+    const q = { x: fr(p.x, x0, w), y: fr(p.y, y0, h) };
+    if (p.out) q.out = [+(p.out[0] / w).toFixed(4), +(p.out[1] / h).toFixed(4)];
+    if (p.in) q.in = [+(p.in[0] / w).toFixed(4), +(p.in[1] / h).toFixed(4)];
+    return q;
+  });
   return { x: +x0.toFixed(3), y: +y0.toFixed(3), w: +w.toFixed(3), h: +h.toFixed(3), closed: !!closed,
-    points: pts.map(p => {
-      const q = { x: fr(p.x, x0, w), y: fr(p.y, y0, h) };
-      if (p.out) q.out = [+(p.out[0] / w).toFixed(4), +(p.out[1] / h).toFixed(4)];
-      if (p.in) q.in = [+(p.in[0] / w).toFixed(4), +(p.in[1] / h).toFixed(4)];
-      return q;
-    }) };
+    points: frac(pts), ...(rings.length ? { rings: rings.map(frac) } : {}) };
+}
+/** Give a path shape new points (page inches): its box follows them, and
+ *  outlines it no longer has are gone from it. */
+function pathPut(sh, pts, closed, rings) {
+  delete sh.rings;
+  return Object.assign(sh, pathFromInches(pts, closed, rings));
 }
 /** An SVG path's `d` -> pen points ({x, y, in?, out?}, handles as offsets
  *  from their point), in the d's own units. Lines, curves (C S Q T) and arcs
  *  (A, drawn as cubics), absolute or relative. ONE outline: a path here is a
  *  single run of points, so a d with several subpaths is refused in words
  *  (draw each, then pathfinder). Throws an Error a verb can hand back. */
-function pathFromD(d) {
+function pathFromD(d, many) {
   const s = String(d || '');
   let i = 0;
   const ws = () => { while (i < s.length && /[\s,]/.test(s[i])) i++; };
@@ -23890,8 +23905,15 @@ function pathFromD(d) {
     if (s[i] !== '0' && s[i] !== '1') throw new Error(`d: an arc flag (0 or 1) was expected at character ${i + 1}`);
     return +s[i++];
   };
-  const pts = [];
+  // `many`: every outline of the d, [{points, closed}…] — a letter's counter,
+  // an icon's holes. Without it a d of several is refused, as it always was.
+  const all = [];
+  let pts = [];
   let closed = false, cx = 0, cy = 0, sx = 0, sy = 0, cmd = '', lastC = null, lastQ = null;
+  const next = start => {
+    if (pts.length > 1) all.push({ points: pts, closed });
+    pts = start ? [{ x: sx, y: sy }] : []; closed = false;
+  };
   const line = (x, y) => { pts.push({ x, y }); cx = x; cy = y; };
   const cubic = (x1, y1, x2, y2, x, y) => {
     const a = pts[pts.length - 1];
@@ -23940,8 +23962,10 @@ function pathFromD(d) {
     else if (!cmd) throw new Error('d: a path starts with M');
     const C = cmd.toUpperCase(), rel = cmd !== C, ox = rel ? cx : 0, oy = rel ? cy : 0;
     if (C !== 'M' && !pts.length) throw new Error('d: a path starts with M');
-    if ((closed && C !== 'Z') || (C === 'M' && pts.length))
-      throw new Error('d: one outline per path — this d has several; draw each as its own path, then pathfinder them');
+    if ((closed && C !== 'Z') || (C === 'M' && pts.length)) {
+      if (!many) throw new Error('d: one outline per path — this d has several; draw each as its own path, then pathfinder them');
+      next(C !== 'M');                    // after Z, a drawing command goes on from the outline's start
+    }
     if (C === 'M') { const x = num() + ox, y = num() + oy; line(x, y); sx = x; sy = y; cmd = rel ? 'l' : 'L'; }
     else if (C === 'L') { const x = num() + ox, y = num() + oy; line(x, y); }
     else if (C === 'H') line(num() + ox, cy);
@@ -23979,17 +24003,20 @@ function pathFromD(d) {
     if (C !== 'C' && C !== 'S') lastC = null;
     if (C !== 'Q' && C !== 'T') lastQ = null;
   }
+  if (many) { next(); if (!all.length) throw new Error('d: a path needs two points or more'); return all; }
   if (pts.length < 2) throw new Error('d: a path needs two points or more');
   return { points: pts, closed };
 }
 /** A path shape's points back in PAGE inches, handles in inches too: what
  *  addPath took and what setPath takes. */
-function pathToInches(sh) {
+function pathToInches(sh, points = sh.points) {
   const r = v => +(+v).toFixed(3);
-  return (sh.points || []).map(p => ({ x: r(sh.x + p.x * sh.w), y: r(sh.y + p.y * sh.h),
+  return (points || []).map(p => ({ x: r(sh.x + p.x * sh.w), y: r(sh.y + p.y * sh.h),
     ...(p.in ? { in: [r(p.in[0] * sh.w), r(p.in[1] * sh.h)] } : {}),
     ...(p.out ? { out: [r(p.out[0] * sh.w), r(p.out[1] * sh.h)] } : {}) }));
 }
+/** Its further outlines (holes, islands), the same way. */
+const pathRingsInches = sh => (sh.rings || []).map(r => pathToInches(sh, r));
 const _pathPtOk = p => p && typeof p === 'object' && [p.x, p.y].every(v => typeof v === 'number' && isFinite(v))
   && ['in', 'out'].every(k => p[k] == null || (Array.isArray(p[k]) && p[k].length === 2 && p[k].every(v => typeof v === 'number' && isFinite(v))));
 /** What addPath and setPath are given -> points in page inches, or the words
@@ -24000,7 +24027,11 @@ const _pathPtOk = p => p && typeof p === 'object' && [p.x, p.y].every(v => typeo
 function pathSpec(o, base) {
   if (o.d != null) {
     let g;
-    try { g = pathFromD(o.d); } catch (e) { return { error: e.message }; }
+    let outlines;
+    try { outlines = pathFromD(o.d, true); } catch (e) { return { error: e.message }; }
+    g = outlines[0];
+    if (outlines.length > 1 && outlines.some(c => c.points.length < 3))
+      return { error: 'd: with several outlines each needs three points or more' };
     for (const k of ['x', 'y', 'w', 'h', 'scale'])
       if (o[k] != null && !(typeof o[k] === 'number' && isFinite(o[k]) && (['x', 'y'].includes(k) || o[k] > 0)))
         return { error: `d: ${k} is a number${['x', 'y'].includes(k) ? '' : ' above 0'}` };
@@ -24008,9 +24039,9 @@ function pathSpec(o, base) {
     // The bounds of the OUTLINE, curves included (sampled): a wave's crest
     // rises past its points, and x, y, w are asked of what is drawn.
     const xs = [], ys = [];
-    g.points.forEach((a, n) => {
+    outlines.forEach((c, k) => c.points.forEach((a, n) => {
       xs.push(a.x); ys.push(a.y);
-      const b = g.points[n + 1] || (g.closed ? g.points[0] : null);
+      const b = c.points[n + 1] || (c.closed || k ? c.points[0] : null);
       if (!b || !(a.out || b.in)) return;
       const ao = a.out || [0, 0], bi = b.in || [0, 0];
       for (let t = 1; t < 24; t++) {
@@ -24018,7 +24049,7 @@ function pathSpec(o, base) {
         xs.push(c0 * a.x + c1 * (a.x + ao[0]) + c2 * (b.x + bi[0]) + c3 * b.x);
         ys.push(c0 * a.y + c1 * (a.y + ao[1]) + c2 * (b.y + bi[1]) + c3 * b.y);
       }
-    });
+    }));
     const x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
     let kx, ky, ax, ay, fx = 0, fy = 0;
     if (fit.w != null || fit.h != null) {
@@ -24032,7 +24063,8 @@ function pathSpec(o, base) {
     } else { kx = ky = fit.scale || 1 / 96; ax = fit.x || 0; ay = fit.y || 0; }
     const pt = p => ({ x: ax + (p.x - fx) * kx, y: ay + (p.y - fy) * ky,
       ...(p.in ? { in: [p.in[0] * kx, p.in[1] * ky] } : {}), ...(p.out ? { out: [p.out[0] * kx, p.out[1] * ky] } : {}) });
-    return { points: g.points.map(pt), closed: o.closed != null ? !!o.closed : g.closed };
+    return { points: g.points.map(pt), closed: o.closed != null ? !!o.closed : (g.closed || outlines.length > 1),
+             rings: outlines.slice(1).map(c => c.points.map(pt)) };
   }
   if (!Array.isArray(o.points) || o.points.length < 2 || !o.points.every(_pathPtOk))
     return { error: 'points: two or more of {x, y, in?: [dx, dy], out?: [dx, dy]} in page inches — or d: an SVG path' };
@@ -24064,32 +24096,35 @@ function _setPathValidate(id, o) {
     return g.error ? { ok: false, error: `setPath: ${g.error}` } : { ok: true };
   }
   if (o.set != null) {
-    const n = sh.points.length;
-    const ok = Array.isArray(o.set) && o.set.length && o.set.every(m => m && Number.isInteger(m.i) && m.i >= 0 && m.i < n
+    const n = sh.points.length, ringN = m => m.ring ? ((sh.rings || [])[m.ring - 1] || []).length : n;
+    const ok = Array.isArray(o.set) && o.set.length && o.set.every(m => m && Number.isInteger(m.i) && m.i >= 0
+      && (m.ring == null || Number.isInteger(m.ring)) && m.i < ringN(m)
       && ['x', 'y'].every(k => m[k] == null || (typeof m[k] === 'number' && isFinite(m[k])))
       && ['in', 'out'].every(k => m[k] == null || (Array.isArray(m[k]) && m[k].length === 2 && m[k].every(v => typeof v === 'number' && isFinite(v)))));
-    return ok ? { ok: true } : { ok: false, error: `setPath: set is [{i, x?, y?, in?, out?}…] with i from 0 to ${n - 1} — ${how}` };
+    return ok ? { ok: true } : { ok: false, error: `setPath: set is [{i, x?, y?, in?, out?}…] with i from 0 to ${n - 1}`
+      + `${sh.rings ? ` (ring: 1 to ${sh.rings.length} for a point of a further outline)` : ''} — ${how}` };
   }
   return o.closed != null ? { ok: true } : { ok: false, error: how };
 }
 function _setPathApply(id, o) {
   const sh = shapeOf(id);
-  let pts, closed = o.closed != null ? !!o.closed : sh.closed !== false;
+  let pts, rings, closed = o.closed != null ? !!o.closed : sh.closed !== false;
   if (o.points != null || o.d != null) {
     const g = pathSpec(o, { x: sh.x, y: sh.y, w: sh.w });
-    pts = g.points;
+    pts = g.points; rings = g.rings;
     if (o.closed == null && g.closed != null) closed = !!g.closed;
   } else {
-    pts = pathToInches(sh);
+    pts = pathToInches(sh); rings = pathRingsInches(sh);
     (o.set || []).forEach(m => {
-      const p = pts[m.i];
+      const p = (m.ring ? rings[m.ring - 1] : pts)[m.i];
       if (m.x != null) p.x = m.x;
       if (m.y != null) p.y = m.y;
       for (const k of ['in', 'out']) if (k in m) { if (m[k] == null) delete p[k]; else p[k] = m[k]; }
     });
   }
-  Object.assign(sh, pathFromInches(pts, closed));
-  return { id, points: sh.points.length, closed: sh.closed, box: { x: sh.x, y: sh.y, w: sh.w, h: sh.h } };
+  pathPut(sh, pts, closed, rings);
+  return { id, points: sh.points.length, closed: sh.closed, ...(sh.rings ? { rings: sh.rings.length } : {}),
+           box: { x: sh.x, y: sh.y, w: sh.w, h: sh.h } };
 }
 /** nudge(ids, dx, dy): a move BY an amount, for the small correction that
  *  place() would need a read and arithmetic for. Thousandths of an inch hold. */
@@ -24112,15 +24147,130 @@ function _nudgeApply(ids, dx, dy) {
 }
 function _pilotApplyAddPath(o = {}) {
   const { page, fill, stroke, sw, z } = o;
-  const { points, closed } = pathSpec(o);
+  const { points, closed, rings } = pathSpec(o);
   const pid = page != null ? page : visiblePageId();
   const id = freeShapeId('path');
-  const geo = pathFromInches(points, closed);
+  const geo = pathFromInches(points, closed, rings);
   layout.shapes.push(wearDefaults('shape', { id, page: pid, kind: 'path', ...geo,
     fill: fill || (closed ? '#6B9E78' : 'none'), stroke: stroke || (closed ? 'none' : '#52796F'),
     sw: sw != null ? +sw : 0.03, z: z != null ? +z : nextZ(2, pid) },
     Object.entries({ fill, stroke, sw }).filter(([, v]) => v != null).map(([k]) => k)));
   return { id, page: pid };
+}
+// ---- outlines as points --------------------------------------------------------
+// What flatten and a turned Pathfinder part are made of: a shape's outline(s)
+// as pen points in page inches, [{points, closed}…]. The engine's own path
+// data is the source (layout.part_d, corner_d), read back by pathFromD, so a
+// star here is the star the page draws.
+const _pyOutline = (fn, args) => {
+  py.globals.set('OUTLINE_JSON', JSON.stringify(args));
+  return py.runPython(`import json\nfrom docsync.layout import ${fn}\n${fn}(*json.loads(OUTLINE_JSON))`);
+};
+function shapeOutlines(sh) {
+  const { x, y, w, h } = sh;
+  let cs;
+  if (sh.kind === 'path')
+    cs = [{ points: pathToInches(sh), closed: sh.closed !== false }, ...pathRingsInches(sh).map(points => ({ points, closed: true }))];
+  else {
+    let d;
+    if (sh.kind === 'rect' && ['bevel', 'inset'].includes(sh.corner)) d = _pyOutline('corner_d', [x, y, w, h, sh.r || 0.15, sh.corner]);
+    else if (sh.kind === 'rect' && sh.r > 0) {
+      const r = Math.min(sh.r, w / 2, h / 2), R = `A${r} ${r} 0 0 1 `;
+      d = `M${x + r} ${y}H${x + w - r}${R}${x + w} ${y + r}V${y + h - r}${R}${x + w - r} ${y + h}H${x + r}${R}${x} ${y + h - r}V${y + r}${R}${x + r} ${y}Z`;
+    } else {
+      const p = { kind: sh.kind, x: 0, y: 0, w: 1, h: 1 };
+      if (sh.kind === 'polygon') p.sides = sh.sides || 6;
+      if (sh.kind === 'star') { p.points = sh.points || 5; p.inner = sh.inner ?? 0.5; }
+      d = _pyOutline('part_d', [p, x, y, w, h]);
+    }
+    cs = pathFromD(d, true).map(c => ({ ...c, closed: true }));
+  }
+  return outlinesTurn(cs, sh);
+}
+/** A shape's flip, skew and turn, applied to its outlines the way the page
+ *  applies them (layout.svg_turn: flip first, then skew, then the turn, each
+ *  about the box's centre) — so the points land where the shape is drawn. */
+function outlinesTurn(cs, sh) {
+  if (!(sh.rot || sh.skew || sh.flip)) return cs;
+  const cx = sh.x + sh.w / 2, cy = sh.y + sh.h / 2;
+  const fx = sh.flip && sh.flip.includes('h') ? -1 : 1, fy = sh.flip && sh.flip.includes('v') ? -1 : 1;
+  const k = Math.tan((+sh.skew || 0) * Math.PI / 180), a = (+sh.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  const v = ([dx, dy]) => { dx *= fx; dy *= fy; dx += k * dy; return [dx * c - dy * s, dx * s + dy * c]; };
+  return cs.map(o => ({ closed: o.closed, points: o.points.map(p => {
+    const [X, Y] = v([p.x - cx, p.y - cy]);
+    return { x: cx + X, y: cy + Y, ...(p.in ? { in: v(p.in) } : {}), ...(p.out ? { out: v(p.out) } : {}) };
+  }) }));
+}
+// Pathfinder's geometry, for flatten: paper.js (its core, no canvas work),
+// fetched the first time a compound is flattened. The page itself never needs
+// it — a compound is drawn by SVG masks and clips until someone flattens it.
+const PAPER_SRC = 'https://cdn.jsdelivr.net/npm/paper@0.12.18/dist/paper-core.min.js';
+let _paper = null;
+async function paperReady() {
+  if (_paper) return _paper;
+  if (!window.paper) await new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = PAPER_SRC;
+    s.onload = ok;
+    s.onerror = () => { s.remove(); no(new Error('the geometry for flatten did not load (cdn.jsdelivr.net) — check the connection, then try again')); };
+    document.head.appendChild(s);
+  });
+  const scope = new window.paper.PaperScope();
+  scope.setup(new scope.Size(16, 16));
+  return (_paper = scope);
+}
+/** op over parts (each a list of outlines, the back one first) -> the
+ *  outlines of what is left, the largest first. Needs paperReady(). */
+function outlinesBool(op, parts) {
+  const P = _paper, K = 100;                       // hundredths of an inch: well clear of its tolerances
+  const pt = v => new P.Point(v[0] * K, v[1] * K);
+  const mk = cs => {
+    const cp = new P.CompoundPath({ insert: false, fillRule: 'evenodd' });
+    cs.forEach(o => {
+      const path = new P.Path({ insert: false });
+      o.points.forEach(p => path.add(new P.Segment(pt([p.x, p.y]), p.in ? pt(p.in) : null, p.out ? pt(p.out) : null)));
+      path.closed = true;
+      cp.addChild(path);
+    });
+    return cp;
+  };
+  const fn = { union: 'unite', subtract: 'subtract', intersect: 'intersect', exclude: 'exclude' }[op];
+  let acc = mk(parts[0]);
+  for (const cs of parts.slice(1)) acc = acc[fn](mk(cs), { insert: false });
+  const r = v => +(v / K).toFixed(4), nz = h => Math.abs(h.x) > 1e-6 || Math.abs(h.y) > 1e-6;
+  return (acc.children && acc.children.length ? acc.children : [acc])
+    .filter(p => p.segments && p.segments.length > 1 && Math.abs(p.area) > 1e-4 * K * K)
+    .sort((a, b) => Math.abs(b.area) - Math.abs(a.area))
+    .map(p => ({ closed: true, points: p.segments.map(s => ({ x: r(s.point.x), y: r(s.point.y),
+      ...(nz(s.handleIn) ? { in: [r(s.handleIn.x), r(s.handleIn.y)] } : {}),
+      ...(nz(s.handleOut) ? { out: [r(s.handleOut.x), r(s.handleOut.y)] } : {}) })) }));
+}
+/** flatten(id): a Pathfinder compound becomes ONE pen path — its real
+ *  outline, holes and all, with points to edit — and so does a plain shape
+ *  (a star, a rounded rectangle), any turn, skew or flip worked into the
+ *  points. It keeps its id, look, stacking and group. */
+const FLATTEN_HOW = 'flatten(id) — a Pathfinder compound, or a rectangle, ellipse, triangle, arrow, polygon or star, becomes one pen path with points to edit (setPath, Edit points)';
+function _flattenValidate(id) {
+  const sh = shapeOf(id);
+  if (!sh || !(sh.kind === 'compound' || PART_KINDS.includes(sh.kind))) return { ok: false, error: `'${id}' is not a shape that has an outline — ${FLATTEN_HOW}` };
+  if (sh.kind === 'path' && !(sh.rot || sh.skew || sh.flip)) return { ok: false, error: `'${id}' is a pen path already — setPath changes its points` };
+  if (isLocked(id)) return { ok: false, error: `'${id}' is locked — unlock it first` };
+  if (masterItemOf(id)) return { ok: false, error: 'a shared-layout shape is flattened on its layout' };
+  if (sh.kind === 'compound' && !_paper) return { ok: false, error: 'the geometry for flatten is not loaded yet — send the same call again' };
+  return { ok: true };
+}
+function _flattenApply(id) {
+  const sh = shapeOf(id), was = sh.kind;
+  let cs;
+  if (was === 'compound') {
+    const parts = sh.parts.map(p => pathFromD(_pyOutline('part_d', [p, sh.x, sh.y, sh.w, sh.h]), true));
+    cs = outlinesTurn(outlinesBool(sh.op, parts), sh);
+    if (!cs.length) throw new Error(`nothing is left of '${id}' to flatten — its shapes do not ${sh.op === 'intersect' ? 'overlap' : 'leave an area'}`);
+  } else cs = shapeOutlines(sh);
+  for (const k of ['op', 'parts', 'sides', 'inner', 'r', 'corner', 'rot', 'skew', 'flip', 'points', 'rings']) delete sh[k];
+  sh.kind = 'path';
+  pathPut(sh, cs[0].points, cs[0].closed !== false, cs.slice(1).map(c => c.points));
+  return { id, was, points: sh.points.length, ...(sh.rings ? { rings: sh.rings.length } : {}), box: { x: sh.x, y: sh.y, w: sh.w, h: sh.h } };
 }
 /** Pathfinder: the selected shapes become ONE compound. The back object
  *  (lowest in the stack) is parts[0]; its look is the compound's. */
@@ -24130,22 +24280,27 @@ function _pathfinderValidate(ids, op) {
   const shs = (ids || []).map(i => shapeOf(i));
   if (shs.length < 2 || shs.some(x => !x)) return { ok: false, error: 'Pathfinder needs two or more shapes' };
   if (shs.some(x => !PART_KINDS.includes(x.kind)))
-    return { ok: false, error: 'only rectangles, ellipses, triangles, arrows and paths combine' };
-  if (shs.some(x => x.rot || x.skew)) return { ok: false, error: 'straighten rotated or skewed shapes first — a part keeps its box, not its turn' };
+    return { ok: false, error: 'only rectangles, ellipses, triangles, arrows, polygons, stars and paths combine' };
   if (new Set(shs.map(x => String(x.page))).size > 1) return { ok: false, error: 'the shapes are on different pages' };
   if (shs.some(x => masterItemOf(x.id))) return { ok: false, error: 'a shared-layout shape cannot be combined' };
   return { ok: true };
 }
 function _pathfinderApply(ids, op) {
   const order = layout.shapes.map(x => x.id);
-  const shs = ids.map(i => shapeOf(i)).sort((a, b) => (_zOf(a) - _zOf(b)) || (order.indexOf(a.id) - order.indexOf(b.id)));
+  const back = ids.map(i => shapeOf(i)).sort((a, b) => (_zOf(a) - _zOf(b)) || (order.indexOf(a.id) - order.indexOf(b.id)))[0];
+  // A turned, skewed or flipped shape goes in as the path it draws: a part
+  // keeps a box, not a turn, so its turn is worked into its points.
+  const shs = ids.map(i => shapeOf(i)).sort((a, b) => (_zOf(a) - _zOf(b)) || (order.indexOf(a.id) - order.indexOf(b.id))).map(x => {
+    if (!(x.rot || x.skew || x.flip)) return x;
+    const cs = shapeOutlines(x);
+    return { ...x, kind: 'path', ...pathFromInches(cs[0].points, cs[0].closed !== false, cs.slice(1).map(c => c.points)) };
+  });
   const X = Math.min(...shs.map(x => x.x)), Y = Math.min(...shs.map(x => x.y));
   const W = Math.max(...shs.map(x => x.x + x.w)) - X, H = Math.max(...shs.map(x => x.y + x.h)) - Y;
   const fr = (v, o, n) => +((v - o) / (n || 1)).toFixed(4);
-  const back = shs[0];
   const parts = shs.map(x => {
     const p = { kind: x.kind, x: fr(x.x, X, W), y: fr(x.y, Y, H), w: +(x.w / (W || 1)).toFixed(4), h: +(x.h / (H || 1)).toFixed(4) };
-    if (x.kind === 'path') { p.points = clone(x.points); p.closed = x.closed !== false; }
+    if (x.kind === 'path') { p.points = clone(x.points); p.closed = x.closed !== false; if (x.rings) p.rings = clone(x.rings); }
     if (x.kind === 'polygon') p.sides = x.sides || 6;
     if (x.kind === 'star') { p.points = x.points || 5; p.inner = x.inner ?? 0.5; }
     return p;
@@ -24167,7 +24322,7 @@ function _releaseApply(id) {
     const nid = freeShapeId(p.kind);
     const sh = { id: nid, page: c.page, kind: p.kind, x: +(c.x + p.x * c.w).toFixed(3), y: +(c.y + p.y * c.h).toFixed(3),
       w: +(p.w * c.w).toFixed(3), h: +(p.h * c.h).toFixed(3), fill: c.fill, stroke: c.stroke, sw: c.sw, z: (c.z ?? 2) + i };
-    if (p.kind === 'path') { sh.points = clone(p.points); sh.closed = p.closed !== false; }
+    if (p.kind === 'path') { sh.points = clone(p.points); sh.closed = p.closed !== false; if (p.rings) sh.rings = clone(p.rings); }
     if (p.kind === 'polygon') sh.sides = p.sides || 6;
     if (p.kind === 'star') { sh.points = p.points || 5; sh.inner = p.inner ?? 0.5; }   // a star's points is a count
     layout.shapes.push(sh);
@@ -24307,19 +24462,26 @@ function pathPointEdit(d, sh, node) {
   const pg = node.closest('section.page');
   const NS = 'http://www.w3.org/2000/svg';
   const r3 = v => +(+v).toFixed(3);
-  const pts = pathToInches(sh);
-  const before = JSON.stringify([sh.points, sh.closed, sh.x, sh.y, sh.w, sh.h]);
+  // Every outline of the path (its own, then its holes and islands), and all
+  // their points in one run: a dot's number is its place in that run.
+  const rings = [pathToInches(sh), ...pathRingsInches(sh)];
+  let pts = rings.flat();
+  const loc = i => { let k = 0; while (i >= rings[k].length) i -= rings[k++].length; return [k, i]; };
+  const flatOf = (k, j) => rings.slice(0, k).reduce((n, r) => n + r.length, 0) + j;
+  const shut = k => k > 0 || closed();
+  const before = JSON.stringify([sh.points, sh.rings, sh.closed, sh.x, sh.y, sh.w, sh.h]);
   const step = beginChange();
   const closed = () => sh.closed !== false;
   let sel = null, drag = null, last = null;
-  const S = ptEdit = { sh, pts, get sel() { return sel; }, done: null, select: null };
+  const S = ptEdit = { sh, get pts() { return pts; }, get sel() { return sel; }, done: null, select: null };
 
   /** Write the points back and redraw the outline where it now is: absolute
    *  inches, with the render's own stamps moved along so a later drag of the
    *  whole shape starts from here. */
   const apply = () => {
-    Object.assign(sh, pathFromInches(pts, closed()));
-    node.setAttribute('d', pathD(sh.points, sh.closed, sh.x, sh.y, sh.w, sh.h));
+    pts = rings.flat();
+    pathPut(sh, rings[0], closed(), rings.slice(1));
+    node.setAttribute('d', pathD(sh.points, sh.closed, sh.x, sh.y, sh.w, sh.h, sh.rings));
     node.style.transform = '';
     Object.assign(node.dataset, { ox: sh.x, oy: sh.y, ow: sh.w, oh: sh.h });
   };
@@ -24372,8 +24534,10 @@ function pathPointEdit(d, sh, node) {
     return { x: (e.clientX - r.left) / ppi, y: (e.clientY - r.top) / ppi };
   };
   const remove = i => {
-    if (pts.length <= 2) { tell('a path keeps two points'); return; }
-    pts.splice(i, 1);
+    const [k, j] = loc(i);
+    if (!k && rings[0].length <= 2) { tell('a path keeps two points'); return; }
+    if (k && rings[k].length <= 3) rings.splice(k, 1);          // a hole of two points is no hole
+    else rings[k].splice(j, 1);
     apply(); select(Math.min(i, pts.length - 1));
   };
   const toggle = i => {
@@ -24382,13 +24546,14 @@ function pathPointEdit(d, sh, node) {
     else {
       // Smooth through its neighbours: handles along the line between them,
       // a third of the way to each.
-      const n = pts.length, prev = pts[(i - 1 + n) % n], next = pts[(i + 1) % n];
-      const end = !closed() && (i === 0 || i === n - 1);
-      const a = end && i === 0 ? p : prev, b = end && i === n - 1 ? p : next;
+      const [k, j] = loc(i), ring = rings[k];
+      const n = ring.length, prev = ring[(j - 1 + n) % n], next = ring[(j + 1) % n];
+      const end = !shut(k) && (j === 0 || j === n - 1);
+      const a = end && j === 0 ? p : prev, b = end && j === n - 1 ? p : next;
       const vx = b.x - a.x, vy = b.y - a.y, len = Math.hypot(vx, vy) || 1;
       const li = Math.hypot(p.x - prev.x, p.y - prev.y) / 3, lo = Math.hypot(next.x - p.x, next.y - p.y) / 3;
-      if (!(end && i === 0)) p.in = [r3(-vx / len * li), r3(-vy / len * li)];
-      if (!(end && i === n - 1)) p.out = [r3(vx / len * lo), r3(vy / len * lo)];
+      if (!(end && j === 0)) p.in = [r3(-vx / len * li), r3(-vy / len * li)];
+      if (!(end && j === n - 1)) p.out = [r3(vx / len * lo), r3(vy / len * lo)];
     }
     apply(); select(i);
   };
@@ -24432,14 +24597,18 @@ function pathPointEdit(d, sh, node) {
     if (t === node || (t.closest && t.closest('[data-shape]') === node)) {
       // The outline itself: a new point where it was clicked, the curve unchanged.
       e.preventDefault(); e.stopPropagation();
-      const q = at(e), n = pathNearest(pts, closed(), q.x, q.y);
+      const q = at(e);
+      const n = rings.map((r, k) => ({ k, ...(pathNearest(r, shut(k), q.x, q.y) || { dist: Infinity }) }))
+        .sort((a, b) => a.dist - b.dist)[0];
       if (!n || n.dist > 12 / (DPI * zoomOf(pg))) { select(null); return; }
-      const a = pts[n.seg], b = pts[(n.seg + 1) % pts.length], sp = pathSplitAt(a, b, n.t);
+      const ring = rings[n.k];
+      const a = ring[n.seg], b = ring[(n.seg + 1) % ring.length], sp = pathSplitAt(a, b, n.t);
       if (sp.aOut) { a.out = sp.aOut.map(r3); b.in = sp.bIn.map(r3); }
       const m = { x: r3(sp.mid.x), y: r3(sp.mid.y), ...(sp.mid.in ? { in: sp.mid.in.map(r3), out: sp.mid.out.map(r3) } : {}) };
-      pts.splice(n.seg + 1, 0, m);
-      apply(); select(n.seg + 1);
-      drag = { kind: 'pt', i: n.seg + 1, from: q, was: { x: m.x, y: m.y }, snap: snapper(n.seg + 1) };
+      ring.splice(n.seg + 1, 0, m);
+      const mi = flatOf(n.k, n.seg + 1);
+      apply(); select(mi);
+      drag = { kind: 'pt', i: mi, from: q, was: { x: m.x, y: m.y }, snap: snapper(mi) };
       return;
     }
     // Anywhere else: done, and the click goes on to do what it does.
@@ -24515,7 +24684,7 @@ function pathPointEdit(d, sh, node) {
     clearGuides(d);
     d.querySelectorAll('.ds-pathedit').forEach(x => x.remove());
     node.style.cursor = '';
-    const changed = JSON.stringify([sh.points, sh.closed, sh.x, sh.y, sh.w, sh.h]) !== before;
+    const changed = JSON.stringify([sh.points, sh.rings, sh.closed, sh.x, sh.y, sh.w, sh.h]) !== before;
     await step.commit({ render: changed });
     if (changed) tell('path redrawn');
   };
@@ -36907,6 +37076,7 @@ const PILOT_BATCH_VERBS = {
   nudge: { validate: (ids, dx, dy) => _nudgeValidate(typeof ids === 'string' ? [ids] : ids, dx || 0, dy || 0),
            apply: (ids, dx, dy) => _nudgeApply(typeof ids === 'string' ? [ids] : ids, dx || 0, dy || 0) },
   pathfinder: { validate: (ids, op) => _pathfinderValidate(ids, op), apply: (ids, op) => _pathfinderApply(ids, op) },
+  flatten: { ready: paperReady, validate: id => _flattenValidate(id), apply: id => _flattenApply(id) },
   release: { validate: id => (shapeOf(id) || {}).kind === 'compound' ? { ok: true } : { ok: false, error: `'${id}' is not a compound` },
              apply: id => _releaseApply(id) },
   masterOverride: { validate: id => masterItemOf(id) ? { ok: true } : { ok: false, error: `'${id}' is not on a shared layout` },
@@ -37166,7 +37336,9 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
           // A pen path's points, in the page inches setPath takes back.
           ...(sh && sh.kind === 'path' && Array.isArray(sh.points)
               ? { path: { closed: sh.closed !== false, points: pathToInches(sh).slice(0, 200),
-                          ...(sh.points.length > 200 ? { morePoints: sh.points.length - 200 } : {}) } } : {}),
+                          ...(sh.points.length > 200 ? { morePoints: sh.points.length - 200 } : {}),
+                          // Further outlines (holes, islands): setPath's set reaches one with ring: 1…
+                          ...(sh.rings ? { rings: pathRingsInches(sh).map(r => r.slice(0, 60)) } : {}) } } : {}),
           ..._pilotLook(id, el, storeOf(id)),
         });
       });
@@ -37578,6 +37750,8 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
       const spec = op && PILOT_BATCH_VERBS[op.verb];
       if (!spec) return { ok: false, error: `op ${i}: unsupported verb `
         + `'${op && op.verb}' — batch supports ${Object.keys(PILOT_BATCH_VERBS).join(', ')}` };
+      // What a verb must fetch before it can even be checked (flatten's geometry).
+      if (spec.ready) try { await spec.ready(); } catch (e) { return { ok: false, error: `op ${i} (${op.verb}): ${e.message}` }; }
       const args = Array.isArray(op.args) ? op.args : [op.args];
       const refs = args.filter(hasRef);
       if (refs.length) {
@@ -37807,6 +37981,9 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
   async nudge(ids, dx, dy) { return docsync.api.batch([{ verb: 'nudge', args: [ids, dx, dy] }]); },
   async pathfinder(ids, op) { return docsync.api.batch([{ verb: 'pathfinder', args: [ids, op] }]); },
   async release(id) { return docsync.api.batch([{ verb: 'release', args: [id] }]); },
+  /** A compound (or a plain shape) as ONE pen path: its real outline, holes
+   *  as further outlines, any turn worked into the points. Keeps its id. */
+  async flatten(id) { return docsync.api.batch([{ verb: 'flatten', args: [id] }]); },
   async masterOverride(id, on) { return docsync.api.batch([{ verb: 'masterOverride', args: [id, on] }]); },
   /** Named swatches: defineSwatch(name, hex | gradient | null). Any colour may
    *  then be '@Name' or '@Name 40%'; redefining the swatch recolours them all.
