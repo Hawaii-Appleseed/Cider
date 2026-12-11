@@ -147,6 +147,43 @@ test('check_report with nobody in answers from the headless editor', async () =>
   expect(Array.isArray(r.checks.preflight.issues)).toBe(true);
 });
 
+/** A PNG's pixel size, read from its header. */
+const pngSize = b64 => { const b = Buffer.from(b64, 'base64'); return { sig: b.subarray(1, 4).toString(), w: b.readUInt32BE(16), h: b.readUInt32BE(20) }; };
+
+test('snapshot_report: a picture of a region, drawn by the headless editor at the scale asked', async () => {
+  const seen = await call('read_report', { id: PROJECT, measure: true });
+  const pg = seen.pages[0];
+  const res = await fetch(`${HUB}/api/mcp`, {
+    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'snapshot_report', arguments: { id: PROJECT, page: pg.id, x: 0.5, y: 0.5, w: 3, h: 2, scale: 2 } } }),
+  });
+  const out = (await res.json()).result;
+  const r = out.structuredContent;
+  expect(r.pictured, JSON.stringify(r)).toBe(true);
+  expect(r.region).toEqual({ x: 0.5, y: 0.5, w: 3, h: 2 });
+  const img = out.content.find(c => c.type === 'image');
+  expect(img && img.mimeType).toBe('image/png');
+  const size = pngSize(img.data);
+  expect(size.sig).toBe('PNG');
+  expect(Math.abs(size.w - 576)).toBeLessThanOrEqual(2);                       // 3in by 2in at 192 px an inch,
+  expect(Math.abs(size.h - 384)).toBeLessThanOrEqual(2);                       // give or take an edge pixel
+  expect(r.pixels).toEqual({ w: size.w, h: size.h });                          // and the answer says the size it has
+  if (process.env.SNAP_OUT) fs.writeFileSync(process.env.SNAP_OUT, Buffer.from(img.data, 'base64'));
+  // The whole page, and a picture fitted round elements; then what is refused.
+  const whole = await call('snapshot_report', { id: PROJECT, page: pg.id });
+  expect(whole.pictured, JSON.stringify(whole)).toBe(true);
+  expect(Math.abs(whole.pixels.w - whole.page_size.w * 96)).toBeLessThanOrEqual(2);
+  const el = pg.elements.find(e => e.box && e.box.w > 0.3 && e.box.h > 0.2);
+  const round = await call('snapshot_report', { id: PROJECT, ids: [el.id], scale: 2 });
+  expect(round.pictured, JSON.stringify(round)).toBe(true);
+  expect(round.region.w).toBeLessThanOrEqual(el.box.w + 0.31);
+  const big = await call('snapshot_report', { id: PROJECT, page: pg.id, scale: 8 });
+  expect(big.error).toMatch(/2000 at most/);
+  const none = await call('snapshot_report', { id: PROJECT, page: 'no-such-page' });
+  expect(none.error).toMatch(/no page/);
+});
+
 test('a report made a moment ago, never opened, lays out headless too', async () => {
   const made = await call('new_report', { name: 'zz measure spec ' + Date.now(), from: 'blank-document' });
   expect(made.id, JSON.stringify(made)).toBeTruthy();

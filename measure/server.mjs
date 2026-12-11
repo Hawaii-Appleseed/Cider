@@ -84,12 +84,33 @@ export function readJob(j, allowed = ORIGINS) {
     if (!Array.isArray(j.ops) || !j.ops.length || j.ops.length > 40) return { error: 'ops: 1 to 40 of them' };
   } else if (j.mode === 'ask') {
     if (!Array.isArray(j.asks) || !j.asks.length || j.asks.some(a => !ASKS.includes(a))) return { error: `asks: some of ${ASKS.join(', ')}` };
-  } else return { error: "mode is 'pilot' or 'ask'" };
+  } else if (j.mode === 'snap') {
+    const e = snapError(j.snap);
+    if (e) return { error: e };
+  } else return { error: "mode is 'pilot', 'ask' or 'snap'" };
   const f = j.files;
   if (f != null && (typeof f !== 'object' || typeof f.content !== 'string' || (f.layout != null && typeof f.layout !== 'string'))) {
     return { error: 'files are {content, layout} or null' };
   }
   return { job: { ...j, origin: j.origin.replace(/\/+$/, '') } };
+}
+
+/** A picture job's `snap`: {page, x, y, w, h, scale, ids}. All optional:
+ *  the first page, the whole of it, at 96 pixels an inch. */
+export const SNAP_MAX_PX = 2000;            // the longest edge of a picture
+export const SNAP_MAX_IN = 17;              // of page in one picture (a tabloid's long side)
+export function snapError(s) {
+  const how = 'snap: {page: a page id, x, y, w, h: a region in page inches, scale: 0.25 to 8 (1 is 96 pixels an inch), ids: [element ids to fit]}';
+  if (s == null) return null;
+  if (typeof s !== 'object' || Array.isArray(s)) return how;
+  for (const k of ['x', 'y', 'w', 'h', 'scale']) {
+    if (s[k] != null && !(typeof s[k] === 'number' && isFinite(s[k]) && s[k] >= 0)) return `snap: ${k} is a number, 0 or more — ${how}`;
+  }
+  if ((s.w != null && !s.w) || (s.h != null && !s.h)) return 'snap: w and h are more than 0';
+  if (s.scale != null && (s.scale < 0.25 || s.scale > 8)) return 'snap: scale is 0.25 to 8';
+  if (s.page != null && !['string', 'number'].includes(typeof s.page)) return how;
+  if (s.ids != null && !(Array.isArray(s.ids) && s.ids.length <= 40 && s.ids.every(i => typeof i === 'string'))) return 'snap: ids is a list of element ids';
+  return null;
 }
 
 // --- files ----------------------------------------------------------------------
@@ -161,7 +182,13 @@ export async function runJob(job) {
   // run's editor to the next.
   const commit = /^[0-9a-f]{7,40}$/.test(probe.commit || '') && !/^0+$/.test(probe.commit) ? probe.commit : null;
   const b = await theBrowser();
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', deviceScaleFactor: 1 });
+  // A picture is taken with the page at 100% and the SCREEN made denser, so
+  // the editor lays out exactly what it lays out for everything else; and in
+  // a window tall and wide enough to hold the largest region whole.
+  const snapping = job.mode === 'snap';
+  const ctx = await b.newContext(snapping
+    ? { viewport: { width: 2000, height: 2200 }, serviceWorkers: 'block', deviceScaleFactor: (job.snap && job.snap.scale) || 1 }
+    : { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', deviceScaleFactor: 1 });
   const errors = [];
   try {
     // The editor's autosave would only be refused here (below), but a
@@ -207,6 +234,7 @@ export async function runJob(job) {
     const role = await page.evaluate('typeof hubRole === "undefined" ? null : hubRole');
     const out = job.mode === 'pilot'
       ? await page.evaluate(pilot, { ops: job.ops, by: job.by || null, what: job.what || '' })
+      : snapping ? await snap(page, job.snap || {})
       : await page.evaluate(ask, job.asks);
     log(`${job.mode} ${job.project} for ${job.by || '?'}: ${out.ok ? 'ok' : 'refused: ' + out.error} in ${Date.now() - t0} ms (deploy ${commit ? commit.slice(0, 7) : 'unknown'}, role ${role})`);
     return { ...out, by: 'headless editor', deploy: commit, ms: Date.now() - t0, ...(errors.length ? { warnings: errors.slice(0, 5) } : {}) };
@@ -231,8 +259,86 @@ async function settle(page) {
   }
 }
 
-/* The two job bodies run IN the page (page.evaluate serialises them): they
+/** A picture of a page, or of a region of one: what a person looking at the
+ *  editor sees there, with nothing selected. snapRegion (in the page) puts
+ *  the page at 100%, works out the region and lays a clear marker over it;
+ *  the picture is of that marker's rectangle. */
+async function snap(page, s) {
+  const r = await page.evaluate(snapRegion, { ...s, maxPx: SNAP_MAX_PX, maxIn: SNAP_MAX_IN });
+  if (!r.ok) return r;
+  await settle(page);
+  try {
+    const mark = page.frameLocator('#out').locator('#ds-snap-region');
+    const png = await mark.screenshot({ type: 'png', scale: 'device', animations: 'disabled', timeout: 20_000 });
+    // The size the picture HAS (its header): a region that starts between two
+    // screen pixels is drawn a pixel or two wider than its inches times the scale.
+    const pixels = png.length > 24 ? { w: png.readUInt32BE(16), h: png.readUInt32BE(20) } : r.pixels;
+    return { ...r, pixels, png: png.toString('base64'), bytes: png.length };
+  } finally {
+    await page.evaluate(() => {
+      const d = document.getElementById('out').contentDocument;
+      const m = d && d.getElementById('ds-snap-region');
+      if (m) m.remove();
+    }).catch(() => {});
+  }
+}
+
+/* The job bodies below run IN the page (page.evaluate serialises them): they
  * may use only the editor's globals. */
+
+async function snapRegion({ page: want, x, y, w, h, scale, ids, maxPx, maxIn }) {
+  /* global docsync, setZoom, clearSel, inchBox, shapeBox, shapeOf, pageBottomIn, PAGE_W_IN */
+  const d = document.getElementById('out').contentDocument;
+  const inv = docsync.api.inventory();
+  const sections = [...d.querySelectorAll('section.page')];
+  const r3 = v => +(+v).toFixed(3);
+  let at = 0, box = null;
+  if (Array.isArray(ids) && ids.length) {
+    // The region that holds those elements, with a little air round it.
+    const found = [];
+    for (const id of ids) {
+      const i = inv.pages.findIndex(p => p.elements.some(e => e.id === id));
+      if (i < 0) return { ok: false, error: `no element '${id}' on any page — read_report lists them` };
+      found.push({ i, box: inv.pages[i].elements.find(e => e.id === id).box });
+    }
+    if (found.some(f => f.i !== found[0].i)) return { ok: false, error: 'those elements are on different pages — one picture is one page' };
+    if (found.some(f => !f.box)) return { ok: false, error: 'one of those elements could not be measured' };
+    at = found[0].i;
+    const pad = 0.15;
+    const x0 = Math.min(...found.map(f => f.box.x)) - pad, y0 = Math.min(...found.map(f => f.box.y)) - pad;
+    box = { x: x0, y: y0, w: Math.max(...found.map(f => f.box.x + f.box.w)) + pad - x0, h: Math.max(...found.map(f => f.box.y + f.box.h)) + pad - y0 };
+  } else if (want != null) {
+    at = inv.pages.findIndex(p => String(p.id) === String(want));
+    if (at < 0) return { ok: false, error: `no page '${want}' — the pages are ${inv.pages.map(p => p.id).join(', ')}` };
+  }
+  const pg = sections[at];
+  if (!pg) return { ok: false, error: 'that page is not drawn' };
+  setZoom('1', false);
+  try { clearSel(d); } catch (e) { /* nothing was selected */ }
+  const PW = PAGE_W_IN, PH = pageBottomIn(pg);
+  if (!box) box = { x: x || 0, y: y || 0, w: w != null ? w : PW - (x || 0), h: h != null ? h : PH - (y || 0) };
+  // Inside the page: there is nothing to see past its edge.
+  const rx = Math.max(0, Math.min(box.x, PW)), ry = Math.max(0, Math.min(box.y, PH));
+  const rw = Math.min(box.w - (rx - box.x), PW - rx), rh = Math.min(box.h - (ry - box.y), PH - ry);
+  if (!(rw > 0.01) || !(rh > 0.01)) return { ok: false, error: `that region is off the page, which is ${r3(PW)} by ${r3(PH)} inches` };
+  if (rw > maxIn || rh > maxIn) {
+    return { ok: false, error: `that region is ${r3(rw)} by ${r3(rh)} inches; one picture holds ${maxIn} inches a side at most — take it in bands with y and h` };
+  }
+  const k = scale || 1, long = Math.max(rw, rh) * 96;
+  if (long * k > maxPx + 1) {
+    return { ok: false, error: `at scale ${k} that region is ${Math.round(long * k)} pixels on its long side; ${maxPx} at most — scale ${Math.floor(maxPx / long * 100) / 100} or less, or a smaller region` };
+  }
+  let m = d.getElementById('ds-snap-region');
+  if (m) m.remove();
+  m = d.createElement('div');
+  m.id = 'ds-snap-region';
+  m.style.cssText = `position:absolute;left:${rx}in;top:${ry}in;width:${rw}in;height:${rh}in;margin:0;padding:0;border:0;`
+    + 'background:transparent;pointer-events:none;z-index:2147483647';
+  pg.appendChild(m);
+  m.scrollIntoView({ block: 'center', inline: 'center' });
+  return { ok: true, page: inv.pages[at].id, region: { x: r3(rx), y: r3(ry), w: r3(rw), h: r3(rh) },
+           scale: k, pixels: { w: Math.round(rw * 96 * k), h: Math.round(rh * 96 * k) }, pageSize: { w: r3(PW), h: r3(PH) } };
+}
 
 /** Ops, applied as the room's /pilot has an open tab apply them: hubPilot(),
  *  one undo step, the layout checks before and after. With the files on
