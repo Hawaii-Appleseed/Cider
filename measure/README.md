@@ -10,6 +10,12 @@ the files it ended with; the hub saves those as the person. The design, and why
 it runs here rather than on Cloudflare, is in `server.mjs`'s header and in the
 hub's `functions/api/mcp.js` ("the headless editor").
 
+It also takes **pictures** (`mode: 'snap'`, the connector's `snapshot_report`):
+a PNG of one page or a region of it, with the page at 100% and the screen made
+denser by `scale` (1 is 96 pixels an inch, up to 8; 2,000 pixels a side at
+most). A picture always comes from here, someone in the report or not, since a
+person's tab cannot photograph itself.
+
 It holds **no secret**. Each job carries a door the hub signed (one person, one
 report, three minutes), and every file the editor asks the hub for is fetched
 through `GET <hub>/api/mcp?door=…&path=…`. A job whose door the hub refuses
