@@ -24148,7 +24148,9 @@ function _nudgeApply(ids, dx, dy) {
 function _pilotApplyAddPath(o = {}) {
   const { page, fill, stroke, sw, z } = o;
   const { points, closed, rings } = pathSpec(o);
-  const pid = page != null ? page : visiblePageId();
+  // The page as the layout stores it: a pilot that says "1" for page 1 made a
+  // path no page owned — saved, never listed (addShape's rule, _pilotPageId).
+  const pid = page != null ? _pilotPageId(page) : visiblePageId();
   const id = freeShapeId('path');
   const geo = pathFromInches(points, closed, rings);
   layout.shapes.push(wearDefaults('shape', { id, page: pid, kind: 'path', ...geo,

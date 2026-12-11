@@ -11,6 +11,13 @@ const listed = (page, id) => page.evaluate(async i => {
 }, id);
 
 test.describe('paths from SVG, and redrawn in place', () => {
+  test('a page given as text ("3") is the same page: the path is listed on it', async ({ page }) => {
+    await gotoEditor(page);
+    const r = await page.evaluate(() => docsync.api.addPath({ page: '3', d: 'M0 0 h96 v48 H0 z', x: 1, y: 1 }));
+    expect(r.ok, r.error).toBe(true);
+    expect((await shape(page, pid(r))).page).toBe(3);
+    expect(await listed(page, pid(r))).toBeTruthy();
+  });
   test('an SVG d becomes a pen path: lines, relative commands, a closing Z', async ({ page }) => {
     await gotoEditor(page);
     const r = await page.evaluate(() => docsync.api.addPath({ page: 3, d: 'M0 0 h96 v48 H0 z', x: 1, y: 1 }));
