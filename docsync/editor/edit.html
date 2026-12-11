@@ -14156,9 +14156,12 @@ const canGroup = () => selIds.size >= 2 &&
     && selGroups()[0].every(id => selIds.has(id)));
 const canUngroup = () => selGroups().length > 0;
 
-// The last "get inside a group" and when — a real double-click delivers a
-// mouseup AND a dblclick, and both want to act on the same gesture.
-let lastDrill = { id: null, t: 0 };
+// Every real press on an object counts here, so a press replayed past an
+// open editor (pressPastEditor) can tell the person has clicked again while
+// it waited for the render, and stand down instead of opening the box they
+// clicked BEFORE: a quick second click used to land, a beat later, in the
+// first one's words.
+let pressSeq = 0;
 
 const nudgeBurst = { at: 0, seq: -1 };   // changeDoc's burst: a run of nudges is one step
 /** THE object chords, one table for both documents. The page's keys arrive
@@ -22594,6 +22597,7 @@ function shownUnder(d, e) {
  *  its first field takes the click. */
 async function pressPastEditor(d, el, e, active) {
   const id = idOf(el);
+  const seq = pressSeq;
   const r0 = el.getBoundingClientRect();
   const dx = e.clientX - r0.left, dy = e.clientY - r0.top;
   // Heard from the old document and the window above; a release inside a
@@ -22608,6 +22612,8 @@ async function pressPastEditor(d, el, e, active) {
   d.removeEventListener('mouseup', release);
   window.removeEventListener('mouseup', release);
   if (editing) return;                    // a dialog kept the words open
+  // Clicked again while the render ran: that click is the one that counts.
+  if (pressSeq !== seq) return;
   const d2 = $('out').contentDocument;
   if (!d2) return;
   const hook = `[data-el="${CSS.escape(id)}"], [data-shape="${CSS.escape(id)}"]`;
@@ -22624,6 +22630,7 @@ async function pressPastEditor(d, el, e, active) {
     view: d2.defaultView, button: 0, buttons: type === 'mousedown' ? 1 : 0, detail: 1, ...at });
   const down = ev('mousedown');
   down.dsReplay = held;
+  down.dsTypeThrough = true;              // from words to words: see typeThrough
   target.dispatchEvent(down);
   if (!held) target.dispatchEvent(ev('mouseup'));
 }
@@ -22670,6 +22677,7 @@ function dragify(d, roots) {
     // arrows still nudge a selected element without any element owning focus.
     el.addEventListener('mousedown', e => {
       if (e.button !== 0) return;
+      if (e.isTrusted) pressSeq++;
       // Shift adds to the selection, from words being typed too: leave them
       // (kept — blur commits) and go on. A click types in a box, so without
       // this "click one, shift-click another" never selected two.
@@ -22698,6 +22706,7 @@ function dragify(d, roots) {
           const ev = new MouseEvent('mousedown', e);
           ev.dsRedirected = true;
           ev.dsReplay = e.dsReplay;
+          ev.dsTypeThrough = e.dsTypeThrough;
           under.dispatchEvent(ev);
           return;
         }
@@ -22765,25 +22774,22 @@ function dragify(d, roots) {
         // ONE citation, so it opens — no drill into the section's group first.
         const en = endnoteEntryAt(el, e.target);
         if (en) { editEndnote(d, en, en.dataset.el.slice('endnote.'.length)); return; }
-        // Inside a group, the first double-click gets INSIDE the group, not
-        // into the words — every other design tool works this way, and
-        // without it a group's pieces were unreachable: two quick clicks
-        // (the natural way to ask for "just this one") fire dblclick too,
-        // so the drill-in was overtaken by the text editor every time and
-        // an expandable section's button could never be resized.
-        // Once the piece IS the selection on its own, double-click edits it.
+        // The words are already open — this double-click's own second press
+        // opened them (a group's drill-in types now, see startDrag's
+        // mouseup), or they were open before it. Inside open words a
+        // double-click selects a word, the browser's own; nothing to do.
+        //
+        // It used to stop one step short on a grouped piece: the first
+        // double-click only got INSIDE the group, a second (after a 700ms
+        // pause) opened the words, because typing once hid the resize
+        // handles. Open words carry their handles now (ds-typing), so the
+        // pause bought nothing but clicks: three or four to retype a step
+        // grouped with its number badge.
+        if (editing) return;
         const bid = idOf(el);
-        const g = groupOf(bid);
-        const justDrilled = lastDrill.id === bid && Date.now() - lastDrill.t < 700;
-        if (g && g.length > 1
-            && (justDrilled || !(selIds.size === 1 && selIds.has(bid)))) {
-          setSel(d, [bid]);
-          lastDrill = { id: bid, t: Date.now() };
-          tell('inside the group — drag the handles to resize, '
-            + 'double-click again to edit the words, Escape to leave');
-          return;
-        }
+        if (!(selIds.size === 1 && selIds.has(bid))) setSel(d, [bid]);
         editBox(d, el, ptOf(e));
+        if (editing) paintSel(d);
       });
     else if ((el.dataset.el || '').startsWith('endnote.'))
       // Like a text box: its two fields (citation text + URL) don't fit the
@@ -23353,7 +23359,9 @@ function dragRefusal(d, el, page) {
  *
  *  Only for an object that is, after this click, the selection on its own. A
  *  click on one piece of a group selects the whole group, which moves as one;
- *  the next click drills in to the piece, and the one after that types.
+ *  the next click drills in to the piece and, on its words, types (handles
+ *  and all, so it still resizes). A click that leaves words open in another
+ *  box goes straight to typing here, group or not (pressPastEditor).
  *  Modifier clicks build a selection or duplicate and never type. Words
  *  inside a drawing keep their double-click (editSvgSlot): a graphic is
  *  grabbed far more often than its labels are retyped. To select a text
@@ -23377,15 +23385,28 @@ function endnoteOnClick(d, el, e0) {
   return editing;
 }
 
+/** A click that came from open words (pressPastEditor marks it dsTypeThrough)
+ *  is still typing: the person is going from one passage to the next, and
+ *  the next one being part of a group (a step with its number badge, a
+ *  heading in its band) says nothing about wanting the group. So it skips
+ *  the group's selection and lands on the piece, for typeOnClick to open.
+ *  Only on a click, and only on words: a press held into a drag still moves
+ *  the whole group, and a click on the badge beside the words selects it. */
+function typeThrough(d, el, e0) {
+  if (!e0.dsTypeThrough) return;
+  const id = idOf(el);
+  if (!id || !(selIds.size > 1 && selIds.has(id))) return;
+  const t = e0.target;
+  const onWords = id.startsWith('text.')
+    || !!(t && t.closest && t.closest('[data-slot]') && !t.closest('svg'));
+  if (onWords) setSel(d, [id]);
+}
+
 function typeOnClick(d, el, e0) {
   if (tool === 'hand') return false;       // the Hand tool selects and moves; it does not type
   if (editing || e0.shiftKey || e0.altKey || e0.metaKey || e0.ctrlKey) return false;
   const id = idOf(el);
   if (!id || !(selIds.size === 1 && selIds.has(id))) return false;
-  // The second click of the double-click that just drilled into a group
-  // belongs to that gesture: it means "get inside", and landing in the words
-  // is the very thing the drill-in reaches past (see lastDrill).
-  if (lastDrill.id === id && Date.now() - lastDrill.t < 700) return false;
   const at = ptOf(e0);
   // The words under the pointer as the person SEES them: an invisible slot
   // stacked over a visible one in the same object (shownUnder) must not be
@@ -23617,14 +23638,16 @@ function startDrag(d, el, e0, drillIn = false, clickTo = null) {
       // a click on any other member goes back to moving the whole group.
       if (drillIn) {
         setSel(d, [idOf(el)]);
-        // Remember it: a real double-click sends this mouseup AND a dblclick,
-        // so without a note the drill-in would narrow the selection and the
-        // dblclick that follows would find a solo element and open the text
-        // editor — the very thing the drill-in was reaching past.
-        lastDrill = { id: idOf(el), t: Date.now() };
+        clearGuides(d); paintSel(d);
+        // On words, getting inside is also getting into them: the second
+        // click on a grouped step types, the way it does in Slides or
+        // Keynote. It used to stop at selecting the piece, and a third click
+        // typed: "I have to click a lot". The open words keep their resize
+        // handles, which is what the stop was there to show.
+        if (typeOnClick(d, el, e0)) return;
         tell('inside the group — drag the handles to resize '
           + 'this piece, Escape to leave');
-        clearGuides(d); paintSel(d); return;
+        return;
       }
       if (keyCandidate === idOf(el) && selIds.size > 1) {
         keyId = keyOf() === keyCandidate ? null : keyCandidate;   // again = off
@@ -23636,10 +23659,12 @@ function startDrag(d, el, e0, drillIn = false, clickTo = null) {
       }
       if (clickTo) {
         const picked = selectClick(d, idOf(clickTo), e0);
+        if (picked) typeThrough(d, clickTo, e0);
         clearGuides(d); paintSel(d);
         if (picked) { openPanelOnClick(idOf(clickTo)); typeOnClick(d, clickTo, e0); }
         return;
       }
+      typeThrough(d, el, e0);
       clearGuides(d); paintSel(d);
       openPanelOnClick(idOf(el));
       typeOnClick(d, el, e0);

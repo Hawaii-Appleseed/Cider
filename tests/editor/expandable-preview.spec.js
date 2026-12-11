@@ -20,6 +20,17 @@ async function addExpandableSection(page) {
   });
 }
 
+// One fresh click on the button: the whole pair, and the pair's strip with
+// Preview and Expand speed. A second click would get inside the group and
+// open the button's words (group-text-click.spec.js), where the strip steps
+// back as it does for any text being typed.
+async function selectPair(page, btnId) {
+  await page.evaluate(() => clearSel(document.getElementById('out').contentDocument));
+  await settled(page);
+  await page.frameLocator('#out').locator(`[data-el="text.${btnId}"]`).click();
+  await settled(page);
+}
+
 const miniBtn = (page, label) => page.evaluate((l) => {
   const bar = document.getElementById('out').contentDocument.querySelector('.ds-mini');
   const b = bar && [...bar.querySelectorAll('button')]
@@ -86,8 +97,7 @@ test.describe('expandable section: preview and speed', () => {
     async ({ page }) => {
       const btnId = await addExpandableSection(page);
       await settled(page);
-      await page.frameLocator('#out').locator(`[data-el="text.${btnId}"]`).click();
-      await settled(page);
+      await selectPair(page, btnId);
 
       await miniBtn(page, 'Preview the expand animation');
       await page.waitForTimeout(100);           // a sample mid-flight of the .3s expand transition
@@ -122,25 +132,18 @@ test.describe('expandable section: preview and speed', () => {
 
       // And it is still genuinely editable after the preview — the whole
       // point of leaving nothing behind. The target is grouped with its
-      // button (they travel together), and a grouped element's FIRST
-      // double-click only drills in to select it on its own (see the
-      // dblclick handler's `justDrilled`/group check) — a SECOND
-      // double-click is what actually opens the text editor. Unrelated to
-      // the preview; every grouped box works this way.
+      // button (they travel together); a double-click on it gets inside the
+      // group and into its words in one go. The second double-click, after
+      // a pause, lands in words already open and must leave them open.
       const frame = page.frameLocator('#out');
       const tb2 = await page.evaluate(id => {
         const b = boxes().find(x => x.id === id);
         return Array.isArray(b.target) ? b.target[0] : b.target;
       }, btnId);
-      // The 700ms window (lastDrill/justDrilled) exists so ONE physical
-      // double-click's own mousedown/mouseup pair does not ALSO count as a
-      // second, edit-opening double-click — so the follow-up here has to
-      // clear it, or it just drills in again and this assertion would be
-      // testing that same suppression instead of the real behaviour.
       const target = frame.locator(`[data-el="text.${tb2}"]`);
-      await target.dblclick();               // drills in
-      await page.waitForTimeout(900);        // the suppression window described above has to pass
-      await target.dblclick();               // now edits
+      await target.dblclick();               // gets inside and opens the words
+      await page.waitForTimeout(900);
+      await target.dblclick();               // inside open words: they stay open
       await expect(frame.locator('.ds-edit')).toHaveCount(1);
       await page.keyboard.press('Escape');
       await settled(page);
@@ -150,8 +153,7 @@ test.describe('expandable section: preview and speed', () => {
     async ({ page }) => {
       const btnId = await addExpandableSection(page);
       await settled(page);
-      await page.frameLocator('#out').locator(`[data-el="text.${btnId}"]`).click();
-      await settled(page);
+      await selectPair(page, btnId);
       await miniBtn(page, 'Expand speed…');
       await settled(page);
 
@@ -210,8 +212,7 @@ test.describe('expandable section: preview and speed', () => {
       }
       await settled(page);
 
-      await page.frameLocator('#out').locator(`[data-el="text.${btnId}"]`).click();
-      await settled(page);
+      await selectPair(page, btnId);
       await miniBtn(page, 'Expand speed…');
       await settled(page);
       expect(await page.evaluate(() =>

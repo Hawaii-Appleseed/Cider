@@ -412,7 +412,8 @@ async function mouseSweep(page, PART) {
       how = 'double-click';
     }
     if (!who) {
-      // a group: click selects, a second click drills in, a third types
+      // a group: a click selects it, a second drills in and types (the
+      // double-click above already did); kept as a third net
       await page.mouse.click(pt.x, pt.y);
       await page.waitForTimeout(120);
       await page.mouse.click(pt.x, pt.y);

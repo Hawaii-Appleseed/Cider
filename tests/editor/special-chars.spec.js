@@ -69,6 +69,13 @@ test.describe('special characters and breaks', () => {
     await page.evaluate(i => editBox($('out').contentDocument,
       $('out').contentDocument.querySelector(`[data-el="${i}"]`)), id);
     const frame = page.frameLocator('#out');
+    // Mid-canvas: opened low, the menu and its submenu ran under the page
+    // strip, which floats over the bottom of the canvas in the outer
+    // document. Playwright's hit test runs inside the frame and never sees
+    // it, so the click went to a page thumbnail, the words blurred, and the
+    // submenu was gone (red on main since 2026-12-09).
+    await page.evaluate(() => $('out').contentDocument.querySelector('.ds-edit p')
+      .scrollIntoView({ block: 'center' }));
     await frame.locator('.ds-edit p').click({ button: 'right' });
     await frame.locator('.ds-menu button.ds-sub', { hasText: 'Insert special' }).hover();
     await frame.locator('.ds-submenu button', { hasText: 'Nonbreaking space' }).click();
