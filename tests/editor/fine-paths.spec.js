@@ -18,6 +18,13 @@ test.describe('paths from SVG, and redrawn in place', () => {
     expect((await shape(page, pid(r))).page).toBe(3);
     expect(await listed(page, pid(r))).toBeTruthy();
   });
+  test('a place by thousandths is answered in thousandths', async ({ page }) => {
+    await gotoEditor(page);
+    const r = await page.evaluate(() => docsync.api.addPath({ page: 3, d: 'M0 0 h96 v48 H0 z', x: 1, y: 1 }));
+    const m = await page.evaluate(i => docsync.api.batch([{ verb: 'place', args: [i, { x: 1.253 }] }]), pid(r));
+    expect(m.ok, m.error).toBe(true);
+    expect(JSON.stringify(m)).toContain('1.253');
+  });
   test('an SVG d becomes a pen path: lines, relative commands, a closing Z', async ({ page }) => {
     await gotoEditor(page);
     const r = await page.evaluate(() => docsync.api.addPath({ page: 3, d: 'M0 0 h96 v48 H0 z', x: 1, y: 1 }));
