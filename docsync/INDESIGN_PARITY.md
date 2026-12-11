@@ -601,7 +601,12 @@ same day — see Tier 1.
     box, so it moves, resizes and snaps like any shape. The **Pen** in the
     Shapes panel: click to place points, drag to pull a curve, Enter or the
     first point closes it, Esc finishes it open. Double-click a path (or
-    right-click ▸ Edit points) to drag its points; Alt-click removes one.
+    right-click ▸ Edit points) to edit its points: drag one (it snaps to the
+    page's lines and the path's other points; ⌘ free, Shift straight), drag
+    a handle of the chosen point (a smooth point's other handle follows; Alt
+    makes a cusp), click the outline to add a point without changing the
+    curve, double-click for corner or smooth, arrows to nudge (Alt 0.001in),
+    Tab for the next point, Alt-click or Delete to remove one, Esc when done.
     **Pathfinder** (right-click with two or more simple shapes selected):
     a `compound` of `parts` with `op` union / subtract / intersect /
     exclude, drawn by SVG — one nonzero path, a mask cutting the front
