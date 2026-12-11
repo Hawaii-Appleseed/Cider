@@ -216,13 +216,13 @@ test.describe('the object chords every design tool shares', () => {
     await select(page, [id]);
     await page.keyboard.press('ArrowRight');
     await settled(page);
-    expect((await boxOf(page, id)).x).toBeCloseTo(1.05, 2);
+    expect((await boxOf(page, id)).x).toBeCloseTo(1.01, 3);
     await page.keyboard.press('Meta+z');
     await settled(page);
     expect((await boxOf(page, id)).x).toBe(1);
     await page.keyboard.press('Control+y');
     await settled(page);
-    expect((await boxOf(page, id)).x).toBeCloseTo(1.05, 2);
+    expect((await boxOf(page, id)).x).toBeCloseTo(1.01, 3);
   });
 
   test('Enter opens a selected text box\'s words, and Escape keeps them', async ({ page }) => {
