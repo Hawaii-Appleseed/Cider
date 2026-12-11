@@ -24005,7 +24005,20 @@ function pathSpec(o, base) {
       if (o[k] != null && !(typeof o[k] === 'number' && isFinite(o[k]) && (['x', 'y'].includes(k) || o[k] > 0)))
         return { error: `d: ${k} is a number${['x', 'y'].includes(k) ? '' : ' above 0'}` };
     const fit = { ...(base || {}), ...o };
-    const xs = g.points.map(p => p.x), ys = g.points.map(p => p.y);
+    // The bounds of the OUTLINE, curves included (sampled): a wave's crest
+    // rises past its points, and x, y, w are asked of what is drawn.
+    const xs = [], ys = [];
+    g.points.forEach((a, n) => {
+      xs.push(a.x); ys.push(a.y);
+      const b = g.points[n + 1] || (g.closed ? g.points[0] : null);
+      if (!b || !(a.out || b.in)) return;
+      const ao = a.out || [0, 0], bi = b.in || [0, 0];
+      for (let t = 1; t < 24; t++) {
+        const u = t / 24, v = 1 - u, c0 = v * v * v, c1 = 3 * v * v * u, c2 = 3 * v * u * u, c3 = u * u * u;
+        xs.push(c0 * a.x + c1 * (a.x + ao[0]) + c2 * (b.x + bi[0]) + c3 * b.x);
+        ys.push(c0 * a.y + c1 * (a.y + ao[1]) + c2 * (b.y + bi[1]) + c3 * b.y);
+      }
+    });
     const x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
     let kx, ky, ax, ay, fx = 0, fy = 0;
     if (fit.w != null || fit.h != null) {

@@ -44,6 +44,19 @@ test.describe('paths from SVG, and redrawn in place', () => {
     expect(drawn.r).toBeCloseTo(1, 2);
   });
 
+  test('w fits what is drawn: a curve that rises past its points stays inside x, y, w', async ({ page }) => {
+    await gotoEditor(page);
+    const r = await page.evaluate(() => docsync.api.addPath({ page: 3, d: 'M0 100 Q50 0 100 100 Z', x: 1, y: 2, w: 2 }));
+    expect(r.ok).toBe(true);
+    const b = await page.evaluate(i => {
+      const n = $('out').contentDocument.querySelector(`[data-shape="${i}"]`), bb = n.getBBox();
+      return { x: bb.x, y: bb.y, w: bb.width };
+    }, pid(r));
+    expect(b.x).toBeCloseTo(1, 2);
+    expect(b.y).toBeCloseTo(2, 2);            // the crest, not the points under it
+    expect(b.w).toBeCloseTo(2, 2);
+  });
+
   test('a d with several outlines, or one that is not a path, is refused in words', async ({ page }) => {
     await gotoEditor(page);
     const two = await page.evaluate(() => docsync.api.addPath({ page: 3, d: 'M0 0 L10 0 L10 10 Z M20 20 L30 20 L30 30 Z' }));
