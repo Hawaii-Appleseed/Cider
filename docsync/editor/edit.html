@@ -447,7 +447,7 @@
     <p class="pop-h">Zoom</p>
     <span id="zoombar">
       <button id="zb-out" class="zb-step" aria-label="Zoom out (⌘−)">−</button>
-      <input id="zb-range" type="range" min="25" max="200" step="1" value="100"
+      <input id="zb-range" type="range" min="25" max="800" step="1" value="100"
              aria-label="Zoom" title="Zoom — ⌘+ / ⌘- to step, ⌘0 to fit">
       <button id="zb-in" class="zb-step" aria-label="Zoom in (⌘+)">+</button>
       <output id="zb-val" for="zb-range">100%</output>
@@ -460,6 +460,8 @@
     <button class="shp" data-zset="1.25"><span class="shp-t">125%</span></button>
     <button class="shp" data-zset="1.5"><span class="shp-t">150%</span></button>
     <button class="shp" data-zset="2"><span class="shp-t">200%</span></button>
+    <button class="shp" data-zset="4"><span class="shp-t">400%</span></button>
+    <button class="shp" data-zset="8"><span class="shp-t">800%</span></button>
   </div>
   <div class="pop" id="histpop" hidden>
     <p class="pop-h">History — click a step to go back to it</p>
@@ -6063,7 +6065,7 @@ function startGroupResize(d, members, page, U, e0, dir) {
       const x = X + (p.b.x - U.x) * f, y = Y + (p.b.y - U.y) * f, w = p.b.w * f, h = p.b.h * f;
       p.now = { x, y, w, h };
       if (p.sh) {
-        p.sh.x = +x.toFixed(2); p.sh.y = +y.toFixed(2); p.sh.w = +w.toFixed(2); p.sh.h = +h.toFixed(2);
+        p.sh.x = +x.toFixed(3); p.sh.y = +y.toFixed(3); p.sh.w = +w.toFixed(3); p.sh.h = +h.toFixed(3);
         paintShape(d, p.id);
         return;
       }
@@ -6074,8 +6076,8 @@ function startGroupResize(d, members, page, U, e0, dir) {
         paintRot(d, p.el);
         return;
       }
-      p.el.style.width = w.toFixed(2) + 'in';
-      if (!p.tb) p.el.style[p.wordy ? 'minHeight' : 'height'] = h.toFixed(2) + 'in';
+      p.el.style.width = w.toFixed(3) + 'in';
+      if (!p.tb) p.el.style[p.wordy ? 'minHeight' : 'height'] = h.toFixed(3) + 'in';
     });
     hideHandles(d);
     const ov = d.createElement('div');
@@ -6169,16 +6171,16 @@ function startResize(d, el, e0, dir) {
     if (shapeId) {
       const sh = shapeOf(shapeId);
       if (sh) {
-        sh.x = +x.toFixed(2); sh.y = +y.toFixed(2);
-        sh.w = +w.toFixed(2); sh.h = +h.toFixed(2);
+        sh.x = +x.toFixed(3); sh.y = +y.toFixed(3);
+        sh.w = +w.toFixed(3); sh.h = +h.toFixed(3);
         paintShape(d, shapeId);
       }
     } else {
       P.put(x, y, false);                 // pin it in place, holding its flow slot
-      el.style.width = w.toFixed(2) + 'in';
+      el.style.width = w.toFixed(3) + 'in';
       // Words take the height as the floor they will be saved with, so the
       // drag shows what the page will: never a box cutting its text off.
-      if (vertical) el.style[wordy ? 'minHeight' : 'height'] = h.toFixed(2) + 'in';
+      if (vertical) el.style[wordy ? 'minHeight' : 'height'] = h.toFixed(3) + 'in';
     }
     showHandles(d, page, el);
     tell(`${id} → ${w.toFixed(2)}in wide`
@@ -6231,7 +6233,7 @@ function startResize(d, el, e0, dir) {
  *    a renderer chart to the width it is given. */
 function commitSize(d, el, { w, h } = {}) {
   const id = el.dataset.shape || el.dataset.el;
-  const round = v => +(+v).toFixed(2);
+  const round = v => +(+v).toFixed(3);
   const sh = shapeOf(id);
   if (sh) {
     if (w != null) sh.w = round(w);
@@ -13321,14 +13323,14 @@ function arrangeStrip(d) {
   if ($('ar-fxbtn').hidden) $('ar-fxpop').hidden = true;
   if (!one) return;
   const g = geoOf(d, one);
-  $('ar-x').value = g.x.toFixed(2);
-  $('ar-y').value = g.y.toFixed(2);
+  $('ar-x').value = inShow(g.x);
+  $('ar-y').value = inShow(g.y);
   $('ar-wwrap').hidden = g.graphic;
   $('ar-swrap').hidden = !g.graphic;
   if (g.graphic) $('ar-scale').value = g.scale;
-  else $('ar-w').value = g.w.toFixed(2);
+  else $('ar-w').value = inShow(g.w);
   $('ar-hwrap').hidden = !g.hasH;
-  if (g.hasH) $('ar-h').value = g.h.toFixed(2);
+  if (g.hasH) $('ar-h').value = inShow(g.h);
   $('ar-rot').value = g.rot;
   $('ar-skew').value = g.skew;
 }
@@ -13337,6 +13339,12 @@ function arrangeStrip(d) {
  *  show it: inches from the sheet's corner, degrees, a percent. A graphic
  *  reads out as a scale percent, not a width its box would ignore; a height
  *  only where the thing keeps one (a shape, or a store that set it). */
+/** Inches as the Position fields show them: two places, or three when the
+ *  thing sits on a thousandth (an Alt-arrow nudge, a snapped centre). */
+function inShow(v) {
+  const f = +(+v).toFixed(3);
+  return Math.abs(f * 100 - Math.round(f * 100)) < 1e-6 ? f.toFixed(2) : f.toFixed(3);
+}
 function geoOf(d, el) {
   const page = el.closest('section.page') || d.querySelector('section.page');
   const b = shapeBox(el, page);
@@ -14226,7 +14234,7 @@ const CHORDS = [
     (d, e) => enterOpensBox(d, e), { maybe: true }],
   ['nudge', (e, k) => e.key.startsWith('Arrow') && selIds.size > 0 && !(e.target && held.get(e.target)),
     (d, e) => {
-      const step = e.shiftKey ? NUDGE_BIG_IN : NUDGE_IN;
+      const step = nudgeStep(e);
       const d4 = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
       if (d4) nudgeSel(d, d4);
     }],
@@ -16149,7 +16157,7 @@ function applyZoom(recompute = true) {
       : +zoomChoice;
     // floor, not round: rounding a fit scale UP overshoots the pane by a
     // fraction of a pixel, which is still a 1px horizontal scroll range.
-    curScale = Math.max(0.25, Math.min(2, Math.floor(s * 1000) / 1000));
+    curScale = Math.max(0.25, Math.min(8, Math.floor(s * 1000) / 1000)   /* 800%: close enough to judge a hairline */);
   }
   const s = curScale;
   // The iframe's LAYOUT width, which is not the same thing as the design width.
@@ -16273,7 +16281,7 @@ $('zb-val').addEventListener('dblclick', () => setZoom(''));
 // The ladder ⌘+ / ⌘- walk. Coarse at the small end and fine around 100%, where
 // the difference between 90% and 110% is worth having and the difference
 // between 25% and 33% is not.
-const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 3, 4, 6, 8];
 
 /** One rung of that ladder, in either direction. Factored out of zoomKey so the
  *  − / + buttons at the ends of the zoom track and the keystrokes step
@@ -18320,12 +18328,12 @@ function ctlPaint(d) {
   });
   if (one) {
     const g = geoOf(d, one), f = frameOf(d, one), P = refPointOf(f);
-    ctlShow($('cb-x'), P.x); ctlShow($('cb-y'), P.y);
+    ctlShow($('cb-x'), P.x, 3); ctlShow($('cb-y'), P.y, 3);
     $('cb-wwrap').hidden = $('cb-hwrap').hidden = $('cb-link').hidden = g.graphic;
     $('cb-sxwrap').hidden = $('cb-sywrap').hidden = g.graphic;
     $('cb-swrap').hidden = !g.graphic;
     if (g.graphic) ctlShow($('cb-scale'), g.scale, 0);
-    else { ctlShow($('cb-w'), f.w); ctlShow($('cb-h'), f.h); ctlShow($('cb-sx'), 100, 0); ctlShow($('cb-sy'), 100, 0); }
+    else { ctlShow($('cb-w'), f.w, 3); ctlShow($('cb-h'), f.h, 3); ctlShow($('cb-sx'), 100, 0); ctlShow($('cb-sy'), 100, 0); }
     ctlShow($('cb-rot'), g.rot, 1); ctlShow($('cb-skew'), g.skew, 1);
   }
   $('cb-link').classList.toggle('on', ctlLink);
@@ -18881,7 +18889,7 @@ function ctlScrubStart(lab, inp, e0) {
   const start = parseFloat(raw) || (inp.placeholder ? parseFloat(inp.placeholder) : 0) || 0;
   const signed = inp.id === 'cb-x' || inp.id === 'cb-y';
   const lo = u === 'len' ? (signed ? -Infinity : 0) : u === 'pct' ? 1 : u === 'pt' ? 0.5 : -Infinity;
-  const dp = u === 'len' || u === 'pt' || u === 'lead' ? 2 : u === 'track' || u === 'kern' ? 0 : 1;
+  const dp = u === 'len' ? 3 : u === 'pt' || u === 'lead' ? 2 : u === 'track' || u === 'kern' ? 0 : 1;
   const hadRun = Object.prototype.hasOwnProperty.call(CB_RUN, inp.id);
   if (hadRun) ctlRunHold(inp);                // keep the selected words open
   let moved = false;
@@ -21859,7 +21867,10 @@ const setSnapZoom = z => { SNAP_IN = SNAP_PX / (DPI * z); SNAP_DENSE_IN = SNAP_D
 // usual distance until the box is this far clear of it (axisSnap).
 const SNAP_ESCAPE_IN = 0.15;
 const SNAP_REACH_IN = 1;               // a neighbour's line only counts within this of the box, across
-const NUDGE_IN = 0.05, NUDGE_BIG_IN = 0.25;
+// Arrows move a hundredth of an inch (about a pixel), Shift a quarter inch,
+// Alt a thousandth: the step for closing a hairline gap.
+const NUDGE_IN = 0.01, NUDGE_BIG_IN = 0.25, NUDGE_FINE_IN = 0.001;
+const nudgeStep = e => e.shiftKey ? NUDGE_BIG_IN : e.altKey ? NUDGE_FINE_IN : NUDGE_IN;
 
 /**
  * primer.css zooms .page to 125% on wide screens and the factor moves with the
@@ -23183,7 +23194,7 @@ function placer(d, el, page) {
     if (shapeId) {
       const sh = shapeOf(shapeId);
       if (sh) {
-        sh.x = +x.toFixed(2); sh.y = +y.toFixed(2); paintShape(d, shapeId);
+        sh.x = +x.toFixed(3); sh.y = +y.toFixed(3); paintShape(d, shapeId);
         // Carry the selection ring along. It used to be painted once and left
         // behind for the whole drag — the shape slid out from under its own
         // ring, which reads as the selection not following the thing you are
@@ -23193,10 +23204,10 @@ function placer(d, el, page) {
         if (ring) { ring.style.left = x + 'in'; ring.style.top = y + 'in'; }
       }
     } else if (bx) {
-      bx.x = +x.toFixed(2); bx.y = +y.toFixed(2);
+      bx.x = +x.toFixed(3); bx.y = +y.toFixed(3);
       anchorRebase(d, page, bx, y);     // an anchored box moves its DISTANCE
-      el.style.left = x.toFixed(2) + 'in';
-      el.style.top = y.toFixed(2) + 'in';
+      el.style.left = x.toFixed(3) + 'in';
+      el.style.top = y.toFixed(3) + 'in';
     } else {
       holdPlace();
       el.style.position = 'absolute';
@@ -23207,8 +23218,8 @@ function placer(d, el, page) {
       // up on the render after the drop — and border-box, so a pinned width
       // is the measured one, padding and border included, not that plus them.
       zeroMargin();
-      el.style.left = (x - delta.x).toFixed(2) + 'in';   // page -> local coords
-      el.style.top = (y - delta.y).toFixed(2) + 'in';
+      el.style.left = (x - delta.x).toFixed(3) + 'in';   // page -> local coords
+      el.style.top = (y - delta.y).toFixed(3) + 'in';
       el.style.bottom = 'auto';             // layout.py _style: top, not bottom
       if (reserveGrid) el.style.gridArea = 'auto';
       const w = pinW();
@@ -23269,7 +23280,7 @@ function placer(d, el, page) {
         ...(exit && exit.floorH && prev.h === undefined ? { h: exit.floorH, hmin: true } : {}),
       } : {};
       layout.positions[id] = { ...prev,
-                              x: +(x - delta.x).toFixed(2), y: +(y - delta.y).toFixed(2),
+                              x: +(x - delta.x).toFixed(3), y: +(y - delta.y).toFixed(3),
                               ...(w ? { w } : {}),
                               ...(w && noMaxW ? { noMaxW: true } : {}),
                               ...(pinMargin ? { pinMargin: true } : {}),
@@ -23799,7 +23810,7 @@ function keyDrag(d, el, e) {
     picked.change.rollback({ render: true }); // put it back where it was
     return;
   }
-  const step = e.shiftKey ? NUDGE_BIG_IN : NUDGE_IN;
+  const step = nudgeStep(e);
   const d4 = { ArrowLeft: [-step, 0], ArrowRight: [step, 0],
                ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
   if (!d4) return;
@@ -23857,7 +23868,251 @@ function pathFromInches(pts, closed) {
       return q;
     }) };
 }
-function _pilotApplyAddPath({ page, points, closed, fill, stroke, sw, z } = {}) {
+/** An SVG path's `d` -> pen points ({x, y, in?, out?}, handles as offsets
+ *  from their point), in the d's own units. Lines, curves (C S Q T) and arcs
+ *  (A, drawn as cubics), absolute or relative. ONE outline: a path here is a
+ *  single run of points, so a d with several subpaths is refused in words
+ *  (draw each, then pathfinder). Throws an Error a verb can hand back. */
+function pathFromD(d) {
+  const s = String(d || '');
+  let i = 0;
+  const ws = () => { while (i < s.length && /[\s,]/.test(s[i])) i++; };
+  const num = () => {
+    ws();
+    const m = /^[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/.exec(s.slice(i));
+    if (!m) throw new Error(`d: a number was expected at character ${i + 1}`);
+    i += m[0].length;
+    return +m[0];
+  };
+  // An arc's two flags are single digits and may run together ("011").
+  const flag = () => {
+    ws();
+    if (s[i] !== '0' && s[i] !== '1') throw new Error(`d: an arc flag (0 or 1) was expected at character ${i + 1}`);
+    return +s[i++];
+  };
+  const pts = [];
+  let closed = false, cx = 0, cy = 0, sx = 0, sy = 0, cmd = '', lastC = null, lastQ = null;
+  const line = (x, y) => { pts.push({ x, y }); cx = x; cy = y; };
+  const cubic = (x1, y1, x2, y2, x, y) => {
+    const a = pts[pts.length - 1];
+    if (Math.abs(x1 - a.x) > 1e-9 || Math.abs(y1 - a.y) > 1e-9) a.out = [x1 - a.x, y1 - a.y];
+    const b = { x, y };
+    if (Math.abs(x2 - x) > 1e-9 || Math.abs(y2 - y) > 1e-9) b.in = [x2 - x, y2 - y];
+    pts.push(b); cx = x; cy = y;
+  };
+  // SVG's endpoint arc as cubics, a quarter turn or less each (the standard
+  // centre conversion, F.6.5 of the SVG spec).
+  const arc = (rx, ry, phi, fa, fs, x, y) => {
+    const x0 = cx, y0 = cy;
+    if (Math.abs(x0 - x) < 1e-12 && Math.abs(y0 - y) < 1e-12) return;
+    if (!rx || !ry) { line(x, y); return; }
+    rx = Math.abs(rx); ry = Math.abs(ry);
+    const p = phi * Math.PI / 180, cp = Math.cos(p), sp = Math.sin(p);
+    const hx = (x0 - x) / 2, hy = (y0 - y) / 2;
+    const x1 = cp * hx + sp * hy, y1 = -sp * hx + cp * hy;
+    const lam = x1 * x1 / (rx * rx) + y1 * y1 / (ry * ry);
+    if (lam > 1) { rx *= Math.sqrt(lam); ry *= Math.sqrt(lam); }
+    const den = rx * rx * y1 * y1 + ry * ry * x1 * x1;
+    const co = (fa === fs ? -1 : 1) * Math.sqrt(Math.max(0, (rx * rx * ry * ry - den) / (den || 1)));
+    const cxp = co * rx * y1 / ry, cyp = -co * ry * x1 / rx;
+    const ccx = cp * cxp - sp * cyp + (x0 + x) / 2, ccy = sp * cxp + cp * cyp + (y0 + y) / 2;
+    const ang = (ux, uy, vx, vy) => Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+    const t1 = ang(1, 0, (x1 - cxp) / rx, (y1 - cyp) / ry);
+    let dt = ang((x1 - cxp) / rx, (y1 - cyp) / ry, (-x1 - cxp) / rx, (-y1 - cyp) / ry);
+    if (!fs && dt > 0) dt -= 2 * Math.PI; else if (fs && dt < 0) dt += 2 * Math.PI;
+    const n = Math.max(1, Math.ceil(Math.abs(dt) / (Math.PI / 2) - 1e-9));
+    const st = dt / n, k = 4 / 3 * Math.tan(st / 4);
+    const at = t => {
+      const c = Math.cos(t), sn = Math.sin(t);
+      return { x: ccx + rx * cp * c - ry * sp * sn, y: ccy + rx * sp * c + ry * cp * sn,
+               dx: -rx * cp * sn - ry * sp * c, dy: -rx * sp * sn + ry * cp * c };
+    };
+    for (let j = 0; j < n; j++) {
+      const a = at(t1 + j * st), b = at(t1 + (j + 1) * st), last = j === n - 1;
+      cubic(cx + k * a.dx, cy + k * a.dy, (last ? x : b.x) - k * b.dx, (last ? y : b.y) - k * b.dy,
+            last ? x : b.x, last ? y : b.y);
+    }
+  };
+  for (;;) {
+    ws();
+    if (i >= s.length) break;
+    if (/[a-zA-Z]/.test(s[i])) cmd = s[i++];
+    else if (!cmd) throw new Error('d: a path starts with M');
+    const C = cmd.toUpperCase(), rel = cmd !== C, ox = rel ? cx : 0, oy = rel ? cy : 0;
+    if (C !== 'M' && !pts.length) throw new Error('d: a path starts with M');
+    if ((closed && C !== 'Z') || (C === 'M' && pts.length))
+      throw new Error('d: one outline per path — this d has several; draw each as its own path, then pathfinder them');
+    if (C === 'M') { const x = num() + ox, y = num() + oy; line(x, y); sx = x; sy = y; cmd = rel ? 'l' : 'L'; }
+    else if (C === 'L') { const x = num() + ox, y = num() + oy; line(x, y); }
+    else if (C === 'H') line(num() + ox, cy);
+    else if (C === 'V') line(cx, num() + oy);
+    else if (C === 'C') {
+      const a = [num(), num(), num(), num(), num(), num()];
+      cubic(a[0] + ox, a[1] + oy, a[2] + ox, a[3] + oy, a[4] + ox, a[5] + oy);
+      lastC = [a[2] + ox, a[3] + oy];
+    } else if (C === 'S') {
+      const a = [num(), num(), num(), num()];
+      const x1 = lastC ? 2 * cx - lastC[0] : cx, y1 = lastC ? 2 * cy - lastC[1] : cy;
+      cubic(x1, y1, a[0] + ox, a[1] + oy, a[2] + ox, a[3] + oy);
+      lastC = [a[0] + ox, a[1] + oy];
+    } else if (C === 'Q' || C === 'T') {
+      let qx, qy;
+      if (C === 'Q') { qx = num() + ox; qy = num() + oy; }
+      else { qx = lastQ ? 2 * cx - lastQ[0] : cx; qy = lastQ ? 2 * cy - lastQ[1] : cy; }
+      const x = num() + ox, y = num() + oy;
+      cubic(cx + 2 / 3 * (qx - cx), cy + 2 / 3 * (qy - cy), x + 2 / 3 * (qx - x), y + 2 / 3 * (qy - y), x, y);
+      lastQ = [qx, qy];
+    } else if (C === 'A') {
+      const rx = num(), ry = num(), phi = num(), fa = flag(), fs = flag();
+      arc(rx, ry, phi, fa, fs, num() + ox, num() + oy);
+    } else if (C === 'Z') {
+      closed = true;
+      // A d that draws back to its start before closing: that last point IS
+      // the first one, so its incoming handle moves there.
+      const f = pts[0], l = pts[pts.length - 1];
+      if (pts.length > 2 && Math.abs(f.x - l.x) < 1e-6 && Math.abs(f.y - l.y) < 1e-6) {
+        if (l.in) f.in = l.in;
+        pts.pop();
+      }
+      cx = sx; cy = sy;
+    } else throw new Error(`d: '${cmd}' is not a path command (M L H V C S Q T A Z)`);
+    if (C !== 'C' && C !== 'S') lastC = null;
+    if (C !== 'Q' && C !== 'T') lastQ = null;
+  }
+  if (pts.length < 2) throw new Error('d: a path needs two points or more');
+  return { points: pts, closed };
+}
+/** A path shape's points back in PAGE inches, handles in inches too: what
+ *  addPath took and what setPath takes. */
+function pathToInches(sh) {
+  const r = v => +(+v).toFixed(3);
+  return (sh.points || []).map(p => ({ x: r(sh.x + p.x * sh.w), y: r(sh.y + p.y * sh.h),
+    ...(p.in ? { in: [r(p.in[0] * sh.w), r(p.in[1] * sh.h)] } : {}),
+    ...(p.out ? { out: [r(p.out[0] * sh.w), r(p.out[1] * sh.h)] } : {}) }));
+}
+const _pathPtOk = p => p && typeof p === 'object' && [p.x, p.y].every(v => typeof v === 'number' && isFinite(v))
+  && ['in', 'out'].every(k => p[k] == null || (Array.isArray(p[k]) && p[k].length === 2 && p[k].every(v => typeof v === 'number' && isFinite(v))));
+/** What addPath and setPath are given -> points in page inches, or the words
+ *  that say what is wrong. `d` is an SVG path in its own units: w (or h)
+ *  fits its points' bounds to that many inches with x, y their top-left;
+ *  with neither, a unit is `scale` inches (1/96, a CSS pixel, by default)
+ *  from x, y as the d's origin. `base` is the box a setPath d falls back to. */
+function pathSpec(o, base) {
+  if (o.d != null) {
+    let g;
+    try { g = pathFromD(o.d); } catch (e) { return { error: e.message }; }
+    for (const k of ['x', 'y', 'w', 'h', 'scale'])
+      if (o[k] != null && !(typeof o[k] === 'number' && isFinite(o[k]) && (['x', 'y'].includes(k) || o[k] > 0)))
+        return { error: `d: ${k} is a number${['x', 'y'].includes(k) ? '' : ' above 0'}` };
+    const fit = { ...(base || {}), ...o };
+    // The bounds of the OUTLINE, curves included (sampled): a wave's crest
+    // rises past its points, and x, y, w are asked of what is drawn.
+    const xs = [], ys = [];
+    g.points.forEach((a, n) => {
+      xs.push(a.x); ys.push(a.y);
+      const b = g.points[n + 1] || (g.closed ? g.points[0] : null);
+      if (!b || !(a.out || b.in)) return;
+      const ao = a.out || [0, 0], bi = b.in || [0, 0];
+      for (let t = 1; t < 24; t++) {
+        const u = t / 24, v = 1 - u, c0 = v * v * v, c1 = 3 * v * v * u, c2 = 3 * v * u * u, c3 = u * u * u;
+        xs.push(c0 * a.x + c1 * (a.x + ao[0]) + c2 * (b.x + bi[0]) + c3 * b.x);
+        ys.push(c0 * a.y + c1 * (a.y + ao[1]) + c2 * (b.y + bi[1]) + c3 * b.y);
+      }
+    });
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
+    let kx, ky, ax, ay, fx = 0, fy = 0;
+    if (fit.w != null || fit.h != null) {
+      kx = fit.w != null && bw ? fit.w / bw : null;
+      ky = fit.h != null && bh ? fit.h / bh : null;
+      if (kx == null) kx = ky != null ? ky : 1 / 96;
+      if (ky == null) ky = kx;
+      if (o.w != null && o.h == null) ky = kx;            // a width asked for keeps the shape
+      if (o.h != null && o.w == null) kx = ky;
+      ax = fit.x || 0; ay = fit.y || 0; fx = x0; fy = y0;
+    } else { kx = ky = fit.scale || 1 / 96; ax = fit.x || 0; ay = fit.y || 0; }
+    const pt = p => ({ x: ax + (p.x - fx) * kx, y: ay + (p.y - fy) * ky,
+      ...(p.in ? { in: [p.in[0] * kx, p.in[1] * ky] } : {}), ...(p.out ? { out: [p.out[0] * kx, p.out[1] * ky] } : {}) });
+    return { points: g.points.map(pt), closed: o.closed != null ? !!o.closed : g.closed };
+  }
+  if (!Array.isArray(o.points) || o.points.length < 2 || !o.points.every(_pathPtOk))
+    return { error: 'points: two or more of {x, y, in?: [dx, dy], out?: [dx, dy]} in page inches — or d: an SVG path' };
+  return { points: o.points, closed: o.closed };
+}
+function _addPathValidate(o) {
+  const how = 'addPath({page, points: [{x, y, in?, out?}…] in page inches | d: "M…" with {x, y, w | h | scale}, closed, fill, stroke, sw, z})';
+  if (!o || typeof o !== 'object') return { ok: false, error: how };
+  const g = pathSpec(o);
+  return g.error ? { ok: false, error: `${g.error} — ${how}` } : { ok: true };
+}
+/** setPath(id, {points | d | set, closed}): redraw a pen path that exists,
+ *  keeping its id, look, stacking and group. `set` changes single points by
+ *  index — [{i, x?, y?, in?, out?}], null for a handle makes that side a
+ *  corner — which is the small move a whole new `points` would bury. */
+function _setPathValidate(id, o) {
+  const how = 'setPath(id, {points: [{x, y, in?, out?}…] | d: "M…" | set: [{i, x?, y?, in?, out?}…], closed}) — page inches; read_report gives a path\'s points';
+  const sh = shapeOf(id);
+  if (!sh || sh.kind !== 'path') return { ok: false, error: `'${id}' is not a pen path — ${how}` };
+  if (isLocked(id)) return { ok: false, error: `'${id}' is locked — unlock it first` };
+  if (masterItemOf(id)) return { ok: false, error: 'a shared-layout path is redrawn on its layout' };
+  if (sh.rot || sh.skew) return { ok: false, error: 'straighten the path to move its points — the clearTransforms verb drops its turn; rotate it again after' };
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, error: how };
+  const bad = Object.keys(o).filter(k => !['points', 'd', 'set', 'closed', 'x', 'y', 'w', 'h', 'scale'].includes(k));
+  if (bad.length) return { ok: false, error: `setPath: ${bad.join(', ')} not settable here — ${how}` };
+  if ([o.points, o.d, o.set].filter(v => v != null).length > 1) return { ok: false, error: 'setPath: one of points, d or set' };
+  if (o.points != null || o.d != null) {
+    const g = pathSpec(o, { x: sh.x, y: sh.y, w: sh.w });
+    return g.error ? { ok: false, error: `setPath: ${g.error}` } : { ok: true };
+  }
+  if (o.set != null) {
+    const n = sh.points.length;
+    const ok = Array.isArray(o.set) && o.set.length && o.set.every(m => m && Number.isInteger(m.i) && m.i >= 0 && m.i < n
+      && ['x', 'y'].every(k => m[k] == null || (typeof m[k] === 'number' && isFinite(m[k])))
+      && ['in', 'out'].every(k => m[k] == null || (Array.isArray(m[k]) && m[k].length === 2 && m[k].every(v => typeof v === 'number' && isFinite(v)))));
+    return ok ? { ok: true } : { ok: false, error: `setPath: set is [{i, x?, y?, in?, out?}…] with i from 0 to ${n - 1} — ${how}` };
+  }
+  return o.closed != null ? { ok: true } : { ok: false, error: how };
+}
+function _setPathApply(id, o) {
+  const sh = shapeOf(id);
+  let pts, closed = o.closed != null ? !!o.closed : sh.closed !== false;
+  if (o.points != null || o.d != null) {
+    const g = pathSpec(o, { x: sh.x, y: sh.y, w: sh.w });
+    pts = g.points;
+    if (o.closed == null && g.closed != null) closed = !!g.closed;
+  } else {
+    pts = pathToInches(sh);
+    (o.set || []).forEach(m => {
+      const p = pts[m.i];
+      if (m.x != null) p.x = m.x;
+      if (m.y != null) p.y = m.y;
+      for (const k of ['in', 'out']) if (k in m) { if (m[k] == null) delete p[k]; else p[k] = m[k]; }
+    });
+  }
+  Object.assign(sh, pathFromInches(pts, closed));
+  return { id, points: sh.points.length, closed: sh.closed, box: { x: sh.x, y: sh.y, w: sh.w, h: sh.h } };
+}
+/** nudge(ids, dx, dy): a move BY an amount, for the small correction that
+ *  place() would need a read and arithmetic for. Thousandths of an inch hold. */
+function _nudgeValidate(ids, dx, dy) {
+  if (!Array.isArray(ids) || !ids.length || ![dx, dy].every(v => typeof v === 'number' && isFinite(v)) || (!dx && !dy))
+    return { ok: false, error: 'nudge([ids], dx, dy) — inches right and down (negative: left, up); 0.001 is the smallest step' };
+  for (const id of ids) { const v = _pilotValidatePlace(id); if (!v.ok) return v; }
+  return { ok: true };
+}
+function _nudgeApply(ids, dx, dy) {
+  const d = $('out').contentDocument;
+  return { moved: ids.map(id => {
+    const el = d.querySelector(`[data-el="${CSS.escape(id)}"], [data-shape="${CSS.escape(id)}"]`);
+    let at;
+    if (el) at = placer(d, el, el.closest('section.page') || d.querySelector('section.page')).box;
+    else { const st = _pilotStoreOf(id) || {}; at = { x: +st.x || 0, y: +st.y || 0 }; }
+    _pilotApplyPlace(id, { x: at.x + dx, y: at.y + dy });
+    return id;
+  }), by: { dx, dy } };
+}
+function _pilotApplyAddPath(o = {}) {
+  const { page, fill, stroke, sw, z } = o;
+  const { points, closed } = pathSpec(o);
   const pid = page != null ? page : visiblePageId();
   const id = freeShapeId('path');
   const geo = pathFromInches(points, closed);
@@ -36419,9 +36674,10 @@ const PILOT_BATCH_VERBS = {
                                       else (layout.swatches = layout.swatches || {})[n] = typeof hx === 'string' ? hx.toUpperCase() : clone(hx);
                                       if (layout.swatches && !Object.keys(layout.swatches).length) delete layout.swatches;
                                       return { swatch: n, hex: hx || null }; } },
-  addPath: { validate: o => (o && Array.isArray(o.points) && o.points.length >= 2) ? { ok: true }
-               : { ok: false, error: 'addPath({page, points: [{x, y, in?, out?}…] in page inches, closed})' },
-             apply: o => _pilotApplyAddPath(o) },
+  addPath: { validate: o => _addPathValidate(o), apply: o => _pilotApplyAddPath(o) },
+  setPath: { validate: (id, o) => _setPathValidate(id, o), apply: (id, o) => _setPathApply(id, o) },
+  nudge: { validate: (ids, dx, dy) => _nudgeValidate(typeof ids === 'string' ? [ids] : ids, dx || 0, dy || 0),
+           apply: (ids, dx, dy) => _nudgeApply(typeof ids === 'string' ? [ids] : ids, dx || 0, dy || 0) },
   pathfinder: { validate: (ids, op) => _pathfinderValidate(ids, op), apply: (ids, op) => _pathfinderApply(ids, op) },
   release: { validate: id => (shapeOf(id) || {}).kind === 'compound' ? { ok: true } : { ok: false, error: `'${id}' is not a compound` },
              apply: id => _releaseApply(id) },
@@ -36646,8 +36902,8 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
         let box = null;
         try {
           const b = sh ? shapeBox(el, pg) : inchBox(el, pg);
-          box = { x: +b.x.toFixed(2), y: +b.y.toFixed(2),
-                  w: +b.w.toFixed(2), h: +b.h.toFixed(2) };
+          box = { x: +b.x.toFixed(3), y: +b.y.toFixed(3),
+                  w: +b.w.toFixed(3), h: +b.h.toFixed(3) };
         } catch (err) { /* an unmeasurable element still lists */ }
         const store = objOf(id);
         // A copied page's ids wear copy.<page>. in front; the kind is the
@@ -36679,6 +36935,10 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
               ? { textStyle: store.style.use } : {}),
           text: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80),
           ...data,
+          // A pen path's points, in the page inches setPath takes back.
+          ...(sh && sh.kind === 'path' && Array.isArray(sh.points)
+              ? { path: { closed: sh.closed !== false, points: pathToInches(sh).slice(0, 200),
+                          ...(sh.points.length > 200 ? { morePoints: sh.points.length - 200 } : {}) } } : {}),
           ..._pilotLook(id, el, storeOf(id)),
         });
       });
@@ -37310,6 +37570,13 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
    *  makes one compound (union / subtract / intersect / exclude; the back
    *  shape is the lowest in the stack); release(id) splits a compound. */
   async addPath(o) { return docsync.api.batch([{ verb: 'addPath', args: [o] }]); },
+  /** addPath also takes d: an SVG path ("M0 0 L10 0 …", one outline) with
+   *  {x, y, w | h | scale}. setPath(id, {points | d | set: [{i, x?, y?, in?,
+   *  out?}], closed}) redraws a path that exists, keeping its id and look;
+   *  the page read lists a path's points in page inches. nudge(ids, dx, dy)
+   *  moves by an amount, to the thousandth of an inch. */
+  async setPath(id, o) { return docsync.api.batch([{ verb: 'setPath', args: [id, o] }]); },
+  async nudge(ids, dx, dy) { return docsync.api.batch([{ verb: 'nudge', args: [ids, dx, dy] }]); },
   async pathfinder(ids, op) { return docsync.api.batch([{ verb: 'pathfinder', args: [ids, op] }]); },
   async release(id) { return docsync.api.batch([{ verb: 'release', args: [id] }]); },
   async masterOverride(id, on) { return docsync.api.batch([{ verb: 'masterOverride', args: [id, on] }]); },

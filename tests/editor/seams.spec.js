@@ -61,7 +61,7 @@ test.describe('one chord table, both documents', () => {
 
       await select(page, [a]); await focus(page);
       await page.keyboard.press('ArrowRight'); await settled(page);
-      expect((await boxOf(page, a)).x).toBeCloseTo(1.05, 2);
+      expect((await boxOf(page, a)).x).toBeCloseTo(1.01, 3);     // an arrow is a hundredth of an inch
 
       await focus(page);
       await page.keyboard.press('Meta+Shift+BracketRight'); await settled(page);
@@ -146,7 +146,7 @@ test.describe('one size write', () => {
       const tb = layout.tables.find(t => 'table.' + t.id === tid);
       return { h1, w: b2.w, h: b2.h, tok: t.ok, tw: tb.w, th: tb.h };
     }, [id, tid]);
-    expect(r).toEqual({ h1: undefined, w: 3.33, h: 2, tok: true, tw: 5, th: undefined });
+    expect(r).toEqual({ h1: undefined, w: 3.333, h: 2.004, tok: true, tw: 5, th: undefined });   // sizes hold a thousandth
   });
 
   test('a corner drag and place() land on the same fields', async ({ page }) => {

@@ -609,8 +609,9 @@ same day — see Tier 1.
     even-odd path. **Release compound** gives the parts back. **Skew**
     (Shear): `skew` in degrees (±60) on shapes, boxes, tables and placed
     pieces, folded into the same transform as rotation and flip; a ⧄ field
-    beside the rotation in the Position pop. Pilot `addPath`, `pathfinder`,
-    `release`, `skew`. Said here: a union or exclude with a stroke strokes
+    beside the rotation in the Position pop. Pilot `addPath` (points, or an
+    SVG `d` of one outline), `setPath` (redraw in place: points, d, or single
+    points by index), `pathfinder`, `release`, `skew`. Said here: a union or exclude with a stroke strokes
     each part's outline (the geometry is SVG's fill rule, not a computed
     outline); a part keeps its box but not a rotation, so rotated or skewed
     shapes must be straightened before they combine; points edit only on an

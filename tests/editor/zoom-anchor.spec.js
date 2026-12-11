@@ -146,7 +146,7 @@ test.describe('zoom keeps its place', () => {
         await settled(page);
       };
 
-      await walk('#zb-in');                    // all the way in (200%)
+      await walk('#zb-in');                    // all the way in (800%)
       const at200 = await centrePage();
       expect(at200.page).toBe(1);              // still at the top
 
