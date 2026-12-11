@@ -615,12 +615,19 @@ same day — see Tier 1.
     (Shear): `skew` in degrees (±60) on shapes, boxes, tables and placed
     pieces, folded into the same transform as rotation and flip; a ⧄ field
     beside the rotation in the Position pop. Pilot `addPath` (points, or an
-    SVG `d` of one outline), `setPath` (redraw in place: points, d, or single
-    points by index), `pathfinder`, `release`, `skew`. Said here: a union or exclude with a stroke strokes
-    each part's outline (the geometry is SVG's fill rule, not a computed
-    outline); a part keeps its box but not a rotation, so rotated or skewed
-    shapes must be straightened before they combine; points edit only on an
-    unrotated path. Polygons, stars and corner options closed by (41); text
+    SVG `d`; several outlines make one path with `rings`), `setPath` (redraw
+    in place: points, d, or single points by index, `ring` for a further
+    outline), `pathfinder`, `release`, `flatten`, `skew`. **Flatten**
+    (right-click a compound ▸ Flatten to one path; a plain shape ▸ Convert
+    to a path; pilot `flatten(id)`): the compound's computed outline as ONE
+    pen path under the same id — holes and islands are its `rings`, further
+    closed outlines in the same box, filled even-odd — so a stroke follows
+    the real edge and every point edits. The geometry is paper.js's boolean
+    operations, fetched the first time a compound is flattened. A turned,
+    skewed or flipped shape goes into Pathfinder as the path it draws, and
+    flatten works a shape's turn into its points. Said here: an unflattened
+    union or exclude with a stroke still strokes each part's outline; points
+    edit only on an unrotated path (flatten it first). Polygons, stars and corner options closed by (41); text
     on a path is (74).
 24. **Step and repeat, feather and glow. — CLOSED 2026-10-19 by (38) and
     (39).**

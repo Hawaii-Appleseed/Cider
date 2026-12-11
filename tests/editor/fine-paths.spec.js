@@ -57,11 +57,11 @@ test.describe('paths from SVG, and redrawn in place', () => {
     expect(b.w).toBeCloseTo(2, 2);
   });
 
-  test('a d with several outlines, or one that is not a path, is refused in words', async ({ page }) => {
+  test('a d with several outlines is one path; one that is not a path is refused in words', async ({ page }) => {
     await gotoEditor(page);
     const two = await page.evaluate(() => docsync.api.addPath({ page: 3, d: 'M0 0 L10 0 L10 10 Z M20 20 L30 20 L30 30 Z' }));
-    expect(two.ok).toBe(false);
-    expect(JSON.stringify(two)).toContain('one outline per path');
+    expect(two.ok).toBe(true);                                  // two outlines: one path, the second a ring
+    expect((await shape(page, pid(two))).rings.length).toBe(1);
     const junk = await page.evaluate(() => docsync.api.addPath({ page: 3, d: 'M0 0 L10' }));
     expect(junk.ok).toBe(false);
     expect(JSON.stringify(junk)).toContain('a number was expected');
@@ -262,5 +262,113 @@ test.describe('a path\'s points, edited in place', () => {
     expect(p.x).not.toBe(4.4);
     expect(p.y).not.toBe(2);
     await done(page);
+  });
+});
+
+// Pathfinder's result as real points: flatten, holes, and turned shapes.
+test.describe('flatten: a compound or a shape as one pen path', () => {
+  const add = (page, ops) => page.evaluate(o => docsync.api.batch(o), ops);
+  const rect = (x, y, w, h, more = {}) => ({ verb: 'addShape', args: [{ page: 3, kind: 'rect', x, y, w, h, fill: '#1F2A44', z: 30, ...more }] });
+
+  test('a ring: subtract, then flatten, is one path with a hole, under the same id', async ({ page }) => {
+    await gotoEditor(page);
+    const r = await add(page, [rect(2, 2, 2, 2), { verb: 'addShape', args: [{ page: 3, kind: 'ellipse', x: 2.5, y: 2.5, w: 1, h: 1, z: 31 }] }]);
+    const c = await page.evaluate(ids => docsync.api.pathfinder(ids, 'subtract'), r.results.map(x => x.id));
+    const id = c.results[0].id;
+    const f = await page.evaluate(i => docsync.api.flatten(i), id);
+    expect(f.ok, f.error).toBe(true);
+    expect(f.results[0]).toMatchObject({ id, was: 'compound', points: 4, rings: 1, box: { x: 2, y: 2, w: 2, h: 2 } });
+    const sh = await shape(page, id);
+    expect(sh.kind).toBe('path');
+    expect(sh.parts).toBeUndefined();
+    expect(sh.fill).toBe('#1F2A44');
+    expect(sh.rings[0].length).toBe(4);                         // the circle: four curve points
+    expect(sh.rings[0].every(p => p.in && p.out)).toBe(true);
+    // Drawn as it was: the middle is a hole.
+    const node = page.frameLocator('#out').locator(`[data-shape="${id}"]`);
+    await expect(node).toHaveAttribute('fill-rule', 'evenodd');
+    const inside = await page.evaluate(i => {
+      const n = $('out').contentDocument.querySelector(`[data-shape="${i}"]`), pt = n.ownerSVGElement.createSVGPoint();
+      const at = (x, y) => { pt.x = x; pt.y = y; return n.isPointInFill(pt); };
+      return [at(3, 3), at(2.2, 2.2)];
+    }, id);
+    expect(inside).toEqual([false, true]);
+    // The inventory shows the hole, and setPath reaches a point of it.
+    const el = await page.evaluate(i => docsync.api.inventory().pages.flatMap(p => p.elements).find(e => e.id === i), id);
+    expect(el.path.rings.length).toBe(1);
+    const was = el.path.rings[0][0];
+    const s = await page.evaluate(([i, x]) => docsync.api.setPath(i, { set: [{ ring: 1, i: 0, x }] }), [id, was.x + 0.05]);
+    expect(s.ok, s.error).toBe(true);
+    const now = await page.evaluate(i => pathRingsInches(shapeOf(i))[0][0], id);
+    expect(now.x).toBeCloseTo(was.x + 0.05, 2);
+    expect((await shape(page, id)).x).toBe(2);                  // the box did not move
+  });
+
+  test('union of two overlapping rectangles is their outline; shapes that leave nothing are refused', async ({ page }) => {
+    await gotoEditor(page);
+    const r = await add(page, [rect(1, 1, 2, 2), rect(2, 2, 2, 2, { z: 31 }), rect(6, 6, 1, 1, { z: 32 }), rect(1, 6, 1, 1, { z: 33 })]);
+    const ids = r.results.map(x => x.id);
+    const u = await page.evaluate(i => docsync.api.pathfinder(i, 'union'), ids.slice(0, 2));
+    const f = await page.evaluate(i => docsync.api.flatten(i), u.results[0].id);
+    expect(f.ok, f.error).toBe(true);
+    expect(f.results[0]).toMatchObject({ points: 8, box: { x: 1, y: 1, w: 3, h: 3 } });
+    expect((await shape(page, u.results[0].id)).rings).toBeUndefined();
+    const n = await page.evaluate(i => docsync.api.pathfinder(i, 'intersect'), ids.slice(2));
+    const g = await page.evaluate(i => docsync.api.flatten(i), n.results[0].id);
+    expect(g.ok).toBe(false);
+    expect(g.error).toContain('nothing is left');
+    expect((await shape(page, n.results[0].id)).kind).toBe('compound');
+  });
+
+  test('a turned star becomes a path with the turn in its points', async ({ page }) => {
+    await gotoEditor(page);
+    const r = await add(page, [{ verb: 'addShape', args: [{ page: 3, kind: 'star', x: 2, y: 2, w: 2, h: 2, z: 30 }] }, rect(5, 2, 2, 1, { z: 31 })]);
+    const [star, box] = r.results.map(x => x.id);
+    await page.evaluate(i => docsync.api.batch([{ verb: 'rotate', args: [i, 90] }]), box);
+    expect((await shape(page, box)).rot).toBe(90);
+    const f = await page.evaluate(i => docsync.api.batch([{ verb: 'flatten', args: [i[0]] }, { verb: 'flatten', args: [i[1]] }]), [star, box]);
+    expect(f.ok, f.error).toBe(true);
+    expect(f.results[0].points).toBe(10);
+    const b = await shape(page, box);
+    expect(b.rot).toBeUndefined();
+    expect([b.x, b.y, b.w, b.h]).toEqual([5.5, 1.5, 1, 2]);     // 2 x 1 about its centre, a quarter turn
+    const plain = await page.evaluate(i => docsync.api.flatten(i), box);
+    expect(plain.ok).toBe(false);                                // a path already, nothing to work in
+  });
+
+  test('Pathfinder takes a turned shape: it goes in as the path it draws', async ({ page }) => {
+    await gotoEditor(page);
+    const r = await add(page, [rect(2, 2, 2, 2), rect(2.5, 2.5, 1, 1, { z: 31 })]);
+    const ids = r.results.map(x => x.id);
+    await page.evaluate(i => docsync.api.batch([{ verb: 'rotate', args: [i, 45] }]), ids[1]);
+    const c = await page.evaluate(i => docsync.api.pathfinder(i, 'subtract'), ids);
+    expect(c.ok, c.error).toBe(true);
+    const sh = await shape(page, c.results[0].id);
+    expect(sh.parts.map(p => p.kind)).toEqual(['rect', 'path']);
+    const f = await page.evaluate(i => docsync.api.flatten(i), sh.id);
+    expect(f.ok, f.error).toBe(true);
+    // The hole is the diamond: its points reach half a diagonal from the centre.
+    const hole = await page.evaluate(i => pathRingsInches(shapeOf(i))[0], sh.id);
+    expect(hole.length).toBe(4);
+    expect(Math.min(...hole.map(p => p.x))).toBeCloseTo(3 - Math.SQRT1_2, 2);
+  });
+
+  test('an SVG d with several outlines is one path with holes, and its points all edit', async ({ page }) => {
+    await gotoEditor(page);
+    const r = await page.evaluate(() => docsync.api.addPath({ page: 3, x: 2, y: 2, w: 2, fill: '#1F2A44', z: 30,
+      d: 'M0 0H100V100H0Z M30 30V70H70V30Z' }));
+    expect(r.ok, r.error).toBe(true);
+    const id = pid(r);
+    const sh = await shape(page, id);
+    expect(sh.points.length).toBe(4);
+    expect(sh.rings.map(x => x.length)).toEqual([4]);
+    await page.evaluate(i => { const d = $('out').contentDocument; pathPointEdit(d, shapeOf(i), d.querySelector(`[data-shape="${i}"]`)); }, id);
+    expect(await page.evaluate(() => ptEdit.pts.length)).toBe(8);
+    await page.evaluate(() => ptEdit.select(4));                // the hole's first point
+    await page.evaluate(() => $('out').contentDocument.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })));
+    await page.evaluate(() => ptEdit.done());
+    const ring = await page.evaluate(i => pathRingsInches(shapeOf(i))[0], id);
+    expect(ring[0].x).toBeCloseTo(2.61, 3);
+    expect((await shape(page, id)).points.length).toBe(4);
   });
 });
