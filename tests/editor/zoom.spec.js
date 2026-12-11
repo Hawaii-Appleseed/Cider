@@ -92,10 +92,10 @@ test.describe('keyboard zoom', () => {
 
   test('the ends of the ladder hold, and say so', async ({ page }) => {
     await gotoEditor(page);
-    await page.evaluate(() => setZoom('2', false));
+    await page.evaluate(() => setZoom('8', false));
     await page.keyboard.press('Control+Equal');
     await expect(page.locator('#stat')).toContainText('as far in as it goes');
-    expect(await scale(page)).toBe(2);            // held, not wrapped or overshot
+    expect(await scale(page)).toBe(8);            // held, not wrapped or overshot
 
     await page.evaluate(() => setZoom('0.25', false));
     await page.keyboard.press('Control+Minus');
