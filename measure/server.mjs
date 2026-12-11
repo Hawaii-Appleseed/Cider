@@ -113,6 +113,15 @@ export function snapError(s) {
   return null;
 }
 
+/** The window a picture is taken in, in CSS pixels: the largest region that
+ *  scale allows (SNAP_MAX_PX of picture, SNAP_MAX_IN of page) with room for
+ *  the editor's bars round it — and no larger, because the browser draws the
+ *  whole window at that density (2000 by 2200 at 8x closed it). */
+export function snapWindow(scale) {
+  const side = Math.ceil(Math.min(SNAP_MAX_IN * 96, SNAP_MAX_PX / scale));
+  return { width: Math.max(1000, side + 500), height: Math.max(760, side + 500) };
+}
+
 // --- files ----------------------------------------------------------------------
 
 /** Under /primer/, the files that are the same for everyone at one deploy:
@@ -187,7 +196,7 @@ export async function runJob(job) {
   // a window tall and wide enough to hold the largest region whole.
   const snapping = job.mode === 'snap';
   const ctx = await b.newContext(snapping
-    ? { viewport: { width: 2000, height: 2200 }, serviceWorkers: 'block', deviceScaleFactor: (job.snap && job.snap.scale) || 1 }
+    ? { viewport: snapWindow((job.snap && job.snap.scale) || 1), serviceWorkers: 'block', deviceScaleFactor: (job.snap && job.snap.scale) || 1 }
     : { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', deviceScaleFactor: 1 });
   const errors = [];
   try {
