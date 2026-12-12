@@ -11,6 +11,8 @@ const frame = page => page.frameLocator('#out');
 const catchHandOff = page => page.evaluate(() => {
   window.__opened = []; window.__clip = null;
   window.open = (u) => { window.__opened.push(String(u)); return null; };
+  window.__realAskOpen = window.__realAskOpen || askOpen;
+  window.askOpen = (u) => { window.__opened.push(String(u)); };
   try {
     Object.defineProperty(navigator, 'clipboard', { configurable: true,
       value: { writeText: async t => { window.__clip = t; } } });
@@ -30,19 +32,21 @@ const reportWords = page => page.evaluate(() => {
   return [...out];
 });
 
-/** Send the popover with a starter (or typed words) and return what left. */
-async function send(page, { starter, typed }) {
+/** Send the popover with a starter (or typed words) and return what left.
+ *  `via`: which button — the Claude app (the default, first time) or claude.ai. */
+async function send(page, { starter, typed, via = 'app' }) {
   const dlg = page.locator('dialog.ask-claude');
   await expect(dlg).toBeVisible();
   if (starter) await dlg.locator('.ask-starters button', { hasText: starter }).click();
   if (typed) await dlg.locator('.ask-q').fill(typed);
-  await dlg.locator('button', { hasText: 'Open in Claude' }).click();
+  await dlg.locator(`button.ask-go[data-via="${via}"]`).click();
   await expect(dlg).toHaveCount(0);
   const got = await page.evaluate(() => ({ opened: window.__opened, clip: window.__clip }));
   expect(got.opened).toHaveLength(1);
   const u = new URL(got.opened[0]);
-  expect(u.origin + u.pathname).toBe('https://claude.ai/new');
+  expect(u.protocol + '//' + u.host + u.pathname).toBe(via === 'app' ? 'claude://claude.ai/new' : 'https://claude.ai/new');
   const prompt = u.searchParams.get('q');
+  expect(prompt.length).toBeLessThan(14000);   // the app truncates past about this
   expect(got.clip).toBe(prompt);           // the clipboard holds the same request
   return prompt;
 }
@@ -113,7 +117,12 @@ test.describe('Ask Claude', () => {
     await expect(dlg.locator('.dsdlg-title')).toHaveText('Ask Claude about this page');
     await expect(dlg.locator('.ask-starters button', { hasText: 'Check this page' })).toHaveCount(1);
     await expect(dlg.locator('.ask-starters button', { hasText: 'Tighten this page' })).toHaveCount(1);
-    const prompt = await send(page, { typed: 'Tighten this page' });
+    const prompt = await send(page, { typed: 'Tighten this page', via: 'web' });
+    // The route used last comes first next time: Enter now goes to claude.ai.
+    await page.evaluate(() => { window.__opened = []; askClaude(); });
+    const again = page.locator('dialog.ask-claude');
+    await expect(again.locator('button.dsdlg-ok')).toHaveAttribute('data-via', 'web');
+    await again.locator('button.dsdlg-cancel').click();
     const pg = await page.evaluate(() => visiblePageId());
     expect(prompt).toContain(`Where: page ${pg}, the page as a whole`);
     expect(prompt).not.toMatch(/[?&](slot|el)=/);
@@ -133,14 +142,65 @@ test.describe('Ask Claude', () => {
     await expectNoLeak(page, prompt);
   });
 
+  // The prompt's "Open it" link is how the person (or Claude) gets back to the
+  // thing: opening it must land on that element, selected — for a slot, a
+  // chart and a shape the report already has.
+  test('the prompt’s link opens the editor with that element selected', async ({ page }) => {
+    const cases = await page.evaluate(() => {
+      const d = document.getElementById('out').contentDocument;
+      const rep = askReport();
+      const pick = (kind, t) => ({ kind, t, link: askLink(rep, t), prompt: askPrompt('Check this', t, rep) });
+      const out = [pick('slot', askTarget({ host: d.querySelector('[data-slot="basics.p1"]') }))];
+      for (const n of d.querySelectorAll('[data-el], [data-shape]')) {
+        const id = n.getAttribute('data-shape') || n.getAttribute('data-el');
+        const t = askTarget({ id });
+        if (!t.slot && ['chart', 'shape'].includes(t.kind) && !out.some(c => c.kind === t.kind)) out.push(pick(t.kind, t));
+      }
+      return out;
+    });
+    expect(cases.map(c => c.kind).sort()).toEqual(['chart', 'shape', 'slot']);
+    for (const c of cases) {
+      expect(c.prompt).toContain('Open it: ' + c.link);
+      const u = new URL(c.link);
+      await gotoEditor(page, u.search);
+      await expect.poll(() => page.evaluate(() => [...selIds]), { message: `${c.kind} ${u.search}` })
+        .toEqual([c.t.el || c.t.slot]);
+      // and the link is used once: a later render does not drag the selection back
+      expect(await page.evaluate(() => [hubSlotLink, hubElLink])).toEqual([null, null]);
+    }
+  });
+
+  // The real claude:// hand-off (no stub): the link goes through an anchor,
+  // and the editor must stay where it is, whether or not an app answers.
+  test('the Claude app link leaves the editor where it was', async ({ page }) => {
+    await page.evaluate(() => { window.askOpen = window.__realAskOpen; window.__clicked = [];
+      document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a'); if (a) window.__clicked.push(a.href); }, true); });
+    const before = page.url();
+    await page.evaluate(() => { askClaude(); });
+    const dlg = page.locator('dialog.ask-claude');
+    await dlg.locator('.ask-starters button').first().click();
+    await dlg.locator('button.ask-go[data-via="app"]').click();
+    await expect(dlg).toHaveCount(0);
+    const clicked = await page.evaluate(() => window.__clicked);
+    expect(clicked).toHaveLength(1);
+    expect(clicked[0]).toMatch(/^claude:\/\/claude\.ai\/new\?q=/);
+    expect(page.url()).toBe(before);
+    expect(await page.evaluate(() => !!document.getElementById('out').contentDocument.querySelector('section.page'))).toBe(true);
+    await expect(page.locator('#stat')).toContainText('opening the Claude app');
+  });
+
   test('on the hub: a viewer is told to suggest, an editor to edit', async ({ page }) => {
     const [viewer, editor] = await page.evaluate(() => {
       const t = { kind: 'text', el: 'text.b1', slot: null, page: 2, count: 1 };
       return ['viewer', 'editor'].map(role => askPrompt('Make this plainer', t, { id: 'tax-brief', name: 'Tax brief', hub: true, role }));
     });
     expect(viewer).toContain('hub report id: `tax-brief`');
-    expect(viewer).toContain('suggest_edit');
+    // a text box is out of suggest_edit's reach: the viewer comments on it
+    expect(viewer).toContain('comment_report (action start, on `text.b1`)');
     expect(viewer).not.toContain('edit_report for the words');
+    const slotViewer = await page.evaluate(() => askPrompt('Make this plainer',
+      { kind: 'text', el: 'para.s.p1', slot: 's.p1', page: 2, count: 1 }, { id: 'tax-brief', name: 'Tax brief', hub: true, role: 'viewer' }));
+    expect(slotViewer).toContain('suggest_edit on `s.p1`');
     expect(editor).toContain('edit_report for the words');
     expect(editor).not.toContain('suggest_edit');
     expect(editor).toContain('read_report on `tax-brief`');
