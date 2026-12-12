@@ -162,6 +162,12 @@ test.describe('symbols: text, copies, and one call', () => {
     const lone = await page.evaluate(i => docsync.api.stepRepeat([i], 1, 3, 3), bg);
     expect(await page.evaluate(i => symbolOf(i), lone.copies[0])).toBeNull();
     expect(await page.evaluate(() => layout.symbols.Tag.uses.length)).toBe(4);
+    // A ring turns its copies: they are plain copies, and no instance turns with them.
+    const ring = await page.evaluate(ids => docsync.api.repeatAround(ids, 3, 4.25, 4.5), second);
+    expect(ring.ok, ring.error).toBe(true);
+    expect(await page.evaluate(() => layout.symbols.Tag.uses.length)).toBe(4);
+    expect(await page.evaluate(() => layout.symbols.Tag.uses.every(u => !shapeOf(u[0]).rot))).toBe(true);
+    await page.evaluate(() => undo());      // the ring
     // Undo takes the repeat and its instances back together.
     await page.evaluate(() => undo());      // the lone copy
     await page.evaluate(() => undo());      // the recolour

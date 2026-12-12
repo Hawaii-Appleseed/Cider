@@ -1374,7 +1374,8 @@ Google Doc import exist, and were never listed here.
     does not scale with the instance). A copy of a WHOLE instance — by
     duplicate, paste, step and repeat, or the ring and grid repeats — is an
     instance too (`symCopied` notes each copy, `symAdopt` enrols the set);
-    a copy of part of one is a plain shape. A batch may define a symbol and
+    a copy of part of one is a plain shape, and so is a copy a ring
+    turned (its turn would otherwise reach every instance). A batch may define a symbol and
     place it in the same call.
     **Gradient handles on the canvas (2026-12-12).** One selected shape or
     text box wearing a gradient shows its line on the page: a round handle

@@ -25059,6 +25059,9 @@ function symAdopt() {
     for (let k = 0; k < n; k++) {
       const ids = u.map(id => by.get(id)[k]);
       if (ids.some(symbolOf) || new Set(ids.map(id => symStore(id).page)).size > 1) continue;
+      // Only a copy that still looks like the symbol: one turned on its way
+      // (a ring's) is a plain copy, or its turn would reach every instance.
+      if (!symSame(symParts(ids.map(symStore)), sym.def)) continue;
       sym.uses.push(ids);
       if (ids.length > 1) _symGroup(ids);
       any = true;
