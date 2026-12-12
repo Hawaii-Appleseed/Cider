@@ -190,6 +190,8 @@ def path_d(points, closed, x, y, w, h, rings=None) -> str:
     pts = list(points or [])
     if not pts:
         return ""
+    if any(q.get("r") for q in pts):
+        return _path_d_rounded(pts, closed, x, y, w, h)
     out = [f"M{P(pts[0]['x'], pts[0]['y'])}"]
 
     def seg(a, b):
@@ -205,6 +207,68 @@ def path_d(points, closed, x, y, w, h, rings=None) -> str:
     if closed:
         if len(pts) > 2:
             seg(pts[-1], pts[0])
+        out.append("Z")
+    return "".join(out)
+
+
+def corner_fillet(a, b, c, r):
+    """Round the corner at b (between a and c, page inches) to radius r:
+    (where the line stops, where it starts again, the radius that fits, the
+    arc's sweep flag) or None when there is no corner to round. The radius
+    gives way before it would eat more than half of either side, so two
+    rounded neighbours never cross."""
+    v1, v2 = (a[0] - b[0], a[1] - b[1]), (c[0] - b[0], c[1] - b[1])
+    l1, l2 = math.hypot(*v1), math.hypot(*v2)
+    if l1 < 1e-9 or l2 < 1e-9:
+        return None
+    cos = max(-1.0, min(1.0, (v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2)))
+    ang = math.acos(cos)
+    if ang < 1e-3 or ang > math.pi - 1e-3:
+        return None
+    tan = math.tan(ang / 2)
+    t = min(float(r) / tan, l1 / 2, l2 / 2)
+    cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+    return ((b[0] + v1[0] / l1 * t, b[1] + v1[1] / l1 * t),
+            (b[0] + v2[0] / l2 * t, b[1] + v2[1] / l2 * t), t * tan, 1 if cross > 0 else 0)
+
+
+def _path_d_rounded(pts, closed, x, y, w, h) -> str:
+    """path_d for a path with live corners: a point's `r` (inches) rounds it
+    where both its sides are straight. The points stay where they are — the
+    radius is a look, so it can be changed or taken off."""
+    n = len(pts)
+    A = [(x + q["x"] * w, y + q["y"] * h) for q in pts]
+    S = lambda v: f"{_f(v[0])} {_f(v[1])}"
+
+    def fillet(i):
+        q = pts[i]
+        if not q.get("r") or q.get("in") or q.get("out") or n < 3:
+            return None
+        if not closed and i in (0, n - 1):
+            return None
+        a, c = pts[(i - 1) % n], pts[(i + 1) % n]
+        if a.get("out") or c.get("in"):
+            return None
+        return corner_fillet(A[(i - 1) % n], A[i], A[(i + 1) % n], q["r"])
+    F = [fillet(i) for i in range(n)]
+    out = [f"M{S(F[0][1] if F[0] else A[0])}"]
+
+    def to(j, i):
+        a, b = pts[j], pts[i]
+        if F[i]:
+            p1, p2, rr, sweep = F[i]
+            out.append(f"L{S(p1)}A{_f(rr)} {_f(rr)} 0 0 {sweep} {S(p2)}")
+        elif a.get("out") or b.get("in"):
+            ao, bi = a.get("out") or [0, 0], b.get("in") or [0, 0]
+            out.append(f"C{S((A[j][0] + ao[0] * w, A[j][1] + ao[1] * h))} "
+                       f"{S((A[i][0] + bi[0] * w, A[i][1] + bi[1] * h))} {S(A[i])}")
+        else:
+            out.append(f"L{S(A[i])}")
+    for i in range(1, n):
+        to(i - 1, i)
+    if closed:
+        if n > 2:
+            to(n - 1, 0)
         out.append("Z")
     return "".join(out)
 
@@ -244,6 +308,8 @@ def _check_points(pts, where: str) -> None:
                 raise LayoutError(f"{w}.{k}: a handle is [dx, dy]")
             for v in hdl or []:
                 _num(v, f"{w}.{k}")
+        if q.get("r") is not None and not 0 <= _num(q["r"], f"{w}.r") <= 5:
+            raise LayoutError(f"{w}.r: a corner radius in inches, 0 to 5")
 
 
 def _check_rings(rings, where: str) -> None:

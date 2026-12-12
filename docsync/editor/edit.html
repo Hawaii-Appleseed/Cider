@@ -602,6 +602,9 @@
       <button class="shp" data-pen title="Click to place points, drag to pull a curve; Enter or the first point to close, Esc to finish open"><span class="tile-art"><svg viewBox="0 0 15 15"
         fill="none" stroke="#52796F" stroke-width="1.3" stroke-linecap="round"><path
         d="M2 12C4 3 9 13 13 3"/><circle cx="2" cy="12" r="1.2" fill="#52796F"/><circle cx="13" cy="3" r="1.2" fill="#52796F"/></svg></span>Pen</button>
+      <button class="shp" data-pencil title="Draw freehand: press and drag; the line is smoothed into a few curves when you let go"><span class="tile-art"><svg viewBox="0 0 15 15"
+        fill="none" stroke="#52796F" stroke-width="1.3" stroke-linecap="round"><path
+        d="M1.5 11c1.5-4 3-4 4-1.5s2.5 2 3.5-1 2-4.500 4.500-5"/></svg></span>Pencil</button>
     </div>
   </div>
   <div class="pop pop-wide" id="iconpop" hidden>
@@ -5178,6 +5181,8 @@ function layerMenu(d, el, e) {
       });
     if (clonable || (tableOf(id) && !tableOf(id).flow))
       item('Step and repeat…', () => { if (!selIds.has(id)) setSel(d, [id]); stepRepeatDialog(d); });
+      item('Repeat around a circle…', () => { if (!selIds.has(id)) setSel(d, [id]); repeatAroundDialog(d); });
+      item('Repeat as a grid…', () => { if (!selIds.has(id)) setSel(d, [id]); repeatGridDialog(d); });
     if (lastXform) item('Transform again', () => { if (!selIds.has(id)) setSel(d, [id]); transformAgain(d); });
     // Tabs and slides (84): a box whose words have {state:} lines.
     if (boxOf(id) && /^[ \t]*\{state:[^{}\n]{1,40}\}[ \t]*$/m.test(boxOf(id).md || '')) {
@@ -5507,6 +5512,39 @@ function layerMenu(d, el, e) {
       const r = await uiVerb('release', id);
       if (r) setSel($('out').contentDocument, r.released);
     });
+    if (one && (one.kind === 'path' || one.kind === 'line' || (PART_KINDS.includes(one.kind) && one.kind !== 'ellipse')) && !isLocked(id) && !masterItemOf(id)) {
+      submenuRow(d, m, 'Path ▸', sub => {
+        const btn = (label, fn) => { const b = d.createElement('button'); b.textContent = label;
+          b.addEventListener('click', async () => { closeMenu(d); await fn(); }); sub.appendChild(b); };
+        const ask = async (title, label, value) => {
+          const got = await dsForm(title, [{ name: 'v', type: 'number', label, value }], { okLabel: 'Apply' });
+          return got == null || String(got.v).trim() === '' || !isFinite(+got.v) ? null : +got.v;
+        };
+        if (one.kind !== 'line') btn('Round the corners…', async () => {
+          const has = one.kind === 'path' && [one.points, ...(one.rings || [])].flat().find(q => q.r);
+          const v = await ask('Round the corners', 'Radius, inches (0 for square corners)', has ? has.r : 0.15);
+          if (v == null) return;
+          const r = await uiVerb('roundCorners', id, Math.max(0, Math.min(5, v)));
+          if (r) tell(v > 0 ? `${r.corners} corner${r.corners === 1 ? '' : 's'} rounded — the radius can be changed or taken off here` : 'corners square again');
+        });
+        if (one.kind === 'path') btn('Simplify…', async () => {
+          const v = await ask('Simplify the path', 'How far it may move, inches', 0.02);
+          if (v == null) return;
+          const r = await uiVerb('simplifyPath', id, Math.max(0.002, Math.min(0.5, v)));
+          if (r) tell(r.unchanged ? `already as few points as that allows (${r.points})` : `${r.was} points down to ${r.points}`);
+        });
+        if (one.kind === 'path' && one.closed !== false) btn('Offset…', async () => {
+          const v = await ask('Offset the outline', 'By how much, inches (negative shrinks)', 0.1);
+          if (!v) return;
+          const r = await uiVerb('offsetPath', id, v, { copy: true });
+          if (r) { setSel($('out').contentDocument, [r.id]); tell('the offset outline is behind the path, selected'); }
+        });
+        if ((one.kind === 'path' || one.kind === 'line') && dressedObj(one).stroke && dressedObj(one).stroke !== 'none') btn('Outline the stroke', async () => {
+          const r = await uiVerb('outlineStroke', id);
+          if (r) { setSel($('out').contentDocument, [r.id]); tell(`the stroke is a shape of ${r.points} points — double-click it to edit them`); }
+        });
+      });
+    }
     if (one && one.kind === 'path') item('Edit points', () => {
       closeMenu(d);
       pathPointEdit(d, one, d.querySelector(`[data-shape="${CSS.escape(id)}"]`));
@@ -13952,6 +13990,79 @@ function stepRepeatIds(ids, count, dx, dy) {
   });
   return made;
 }
+/** One copy of a shape, box or placed table, changed by `how` (its new x, y
+ *  and, for a turn, rot). Returns the copy's id, or null for what has no copy. */
+function repeatCopy(id, how) {
+  const sh = shapeOf(id), b = boxOf(id), t = tableOf(id);
+  const src = sh || b || (t && !t.flow ? t : null);
+  if (!src) return null;
+  const put = how(src);
+  const r3 = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, +(+v).toFixed(3)]));
+  if (sh) { const nid = freeShapeId(sh.kind); layout.shapes.push({ ...clone(sh), id: nid, ...r3(put) }); return nid; }
+  if (b) { const nid = freeBoxId(); boxes().push({ ...standaloneCopy(b), id: nid, ...r3(put) }); return 'text.' + nid; }
+  const nid = freeTableId();
+  const { rot, ...at } = put;
+  tables().push({ ...clone(t), id: nid, ...r3(at) });
+  return 'table.' + nid;
+}
+/** `count` in all around (cx, cy), the original included: each copy is the
+ *  one before turned `angle` further about that centre, and turned itself. */
+function repeatAroundIds(ids, count, cx, cy, angle) {
+  const made = [];
+  ids.forEach(id => {
+    for (let i = 1; i < count; i++) {
+      const a = angle * i * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+      const nid = repeatCopy(id, o => {
+        const h = o.h != null ? +o.h : 0, mx = o.x + o.w / 2, my = o.y + h / 2;
+        const nx = cx + (mx - cx) * c - (my - cy) * s, ny = cy + (mx - cx) * s + (my - cy) * c;
+        return { x: nx - o.w / 2, y: ny - h / 2, rot: (((+o.rot || 0) + angle * i) % 360 + 360) % 360 };
+      });
+      if (nid) made.push(nid);
+    }
+  });
+  return made;
+}
+/** cols x rows in all, the original the top-left one, dx across and dy down. */
+function repeatGridIds(ids, cols, rows, dx, dy) {
+  const made = [];
+  ids.forEach(id => {
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      if (!r && !c) continue;
+      const nid = repeatCopy(id, o => ({ x: o.x + dx * c, y: o.y + dy * r }));
+      if (nid) made.push(nid);
+    }
+  });
+  return made;
+}
+async function repeatAroundDialog(d) {
+  const ids = [...selIds].filter(id => shapeOf(id) || boxOf(id) || (tableOf(id) && !tableOf(id).flow));
+  if (!ids.length) { tell('repeat works on shapes, text boxes and placed tables'); return; }
+  const got = await dsForm('Repeat around a circle', [
+    { name: 'count', type: 'number', label: 'How many in all', value: 8 },
+    { name: 'cx', type: 'number', label: 'Centre, inches from the left', value: +(PAGE_W_IN / 2).toFixed(2) },
+    { name: 'cy', type: 'number', label: 'Centre, inches from the top', value: +((PAGE_H_IN || 11) / 2).toFixed(2) },
+  ], { okLabel: 'Repeat' });
+  if (got == null) return;
+  const r = await uiVerb('repeatAround', ids, Math.round(+got.count) || 8, +got.cx || 0, +got.cy || 0);
+  if (!r || !r.copies.length) return;
+  setSel($('out').contentDocument, [...ids, ...r.copies]);
+  tell(`made ${r.copies.length} cop${r.copies.length > 1 ? 'ies' : 'y'} around the centre`);
+}
+async function repeatGridDialog(d) {
+  const ids = [...selIds].filter(id => shapeOf(id) || boxOf(id) || (tableOf(id) && !tableOf(id).flow));
+  if (!ids.length) { tell('repeat works on shapes, text boxes and placed tables'); return; }
+  const got = await dsForm('Repeat as a grid', [
+    { name: 'cols', type: 'number', label: 'Columns', value: 4 },
+    { name: 'rows', type: 'number', label: 'Rows', value: 3 },
+    { name: 'dx', type: 'number', label: 'Step across, inches', value: 1 },
+    { name: 'dy', type: 'number', label: 'Step down, inches', value: 1 },
+  ], { okLabel: 'Repeat' });
+  if (got == null) return;
+  const r = await uiVerb('repeatGrid', ids, Math.round(+got.cols) || 1, Math.round(+got.rows) || 1, +got.dx || 0, +got.dy || 0);
+  if (!r || !r.copies.length) return;
+  setSel($('out').contentDocument, [...ids, ...r.copies]);
+  tell(`made ${r.copies.length} cop${r.copies.length > 1 ? 'ies' : 'y'} in a grid`);
+}
 async function stepRepeatDialog(d) {
   const ids = [...selIds].filter(id => shapeOf(id) || boxOf(id) || (tableOf(id) && !tableOf(id).flow));
   if (!ids.length) { tell('step and repeat works on shapes, text boxes and placed tables'); return; }
@@ -14722,6 +14833,7 @@ const palRows = () => {
     { id: 'shape-star', cat: 'Shape', name: 'Star', desc: 'Five points to start', icon: ART('<path d="M7.5 1.5l1.7 3.9 4.2.4-3.2 2.8 1 4.1-3.7-2.2-3.7 2.2 1-4.1-3.2-2.8 4.2-.4z"/>'), run: shp('[data-k="star"]') },
     { id: 'shape-qr', cat: 'Shape', name: 'QR code', desc: 'From a link, for printed pages', icon: { vb: '0 0 15 15', p: '<path class="fl" d="M2 2h4v4H2zM9 2h4v4H9zM2 9h4v4H2zM8 8h2v2H8zM11 11h2v2h-2zM10 9h1v1h-1z"/>' }, run: shp('[data-qr]') },
     { id: 'shape-pen', cat: 'Shape', name: 'Pen', desc: 'Click points, drag for curves', icon: { vb: '0 0 15 15', p: '<path d="M2 12C4 3 9 13 13 3"/><circle class="fl" cx="2" cy="12" r="1.2"/><circle class="fl" cx="13" cy="3" r="1.2"/>' }, run: shp('[data-pen]'), kw: 'draw path curve' },
+    { id: 'shape-pencil', cat: 'Shape', name: 'Pencil', desc: 'Draw freehand, smoothed into curves', icon: { vb: '0 0 15 15', p: '<path d="M1.5 11c1.500-4 3-4 4-1.500s2.500 2 3.500-1 2-4.500 4.500-5"/>' }, run: shp('[data-pencil]'), kw: 'draw sketch freehand brush' },
     { id: 'shape-svg', cat: 'Shape', name: 'SVG as shapes', desc: 'A logo or icon file, each part a path', icon: { vb: '0 0 15 15', p: '<path d="M7.5 9.5V2.5M5 5l2.5-2.5L10 5M2.5 10.5v2h10v-2"/>' }, run: () => startSvgImport(), kw: 'import logo vector illustrator file' },
     { id: 'shape-spacer', cat: 'Shape', name: 'Spacer', desc: 'Holds a gap, never printed', icon: { vb: '0 0 15 15', p: '<g style="fill:none;stroke:#7C4DFF;stroke-width:1.1"><rect x="1.5" y="4.5" width="12" height="6" stroke-dasharray="2 1.2"/><path d="M1.5 4.5l12 6M13.5 4.5l-12 6"/></g>' }, run: shp('[data-spacer]'), kw: 'gap' },
     { id: 'shape', cat: 'Shape', name: 'Shapes…', desc: 'Open the tray of every shape', icon: { p: '<rect x="1.2" y="3.4" width="8" height="8" rx="1.4"/><circle cx="10" cy="4.4" r="2.9"/>' }, run: () => $('shape').onclick() },
@@ -23915,6 +24027,7 @@ function pathD(points, closed, x, y, w, h, rings) {
   const f = v => +(+v).toFixed(4);
   const P = (px, py) => `${f(x + px * w)} ${f(y + py * h)}`;
   if (!points || !points.length) return '';
+  if (points.some(q => q.r)) return pathDRounded(points, closed, x, y, w, h);
   const out = [`M${P(points[0].x, points[0].y)}`];
   const seg = (a, b) => {
     if (a.out || b.in) {
@@ -23924,6 +24037,41 @@ function pathD(points, closed, x, y, w, h, rings) {
   };
   for (let i = 0; i + 1 < points.length; i++) seg(points[i], points[i + 1]);
   if (closed) { if (points.length > 2) seg(points[points.length - 1], points[0]); out.push('Z'); }
+  return out.join('');
+}
+/** layout.corner_fillet's twin: the corner at b rounded to radius r. */
+function cornerFillet(a, b, c, r) {
+  const v1 = [a[0] - b[0], a[1] - b[1]], v2 = [c[0] - b[0], c[1] - b[1]];
+  const l1 = Math.hypot(...v1), l2 = Math.hypot(...v2);
+  if (l1 < 1e-9 || l2 < 1e-9) return null;
+  const ang = Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2))));
+  if (ang < 1e-3 || ang > Math.PI - 1e-3) return null;
+  const tan = Math.tan(ang / 2), t = Math.min(r / tan, l1 / 2, l2 / 2);
+  const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+  return { p1: [b[0] + v1[0] / l1 * t, b[1] + v1[1] / l1 * t], p2: [b[0] + v2[0] / l2 * t, b[1] + v2[1] / l2 * t], r: t * tan, sweep: cross > 0 ? 1 : 0 };
+}
+/** layout._path_d_rounded's twin: a path whose points carry a live corner
+ *  radius `r` (inches), rounded where both sides of the point are straight. */
+function pathDRounded(pts, closed, x, y, w, h) {
+  const n = pts.length, f = v => +(+v).toFixed(4);
+  const A = pts.map(q => [x + q.x * w, y + q.y * h]);
+  const S = v => `${f(v[0])} ${f(v[1])}`;
+  const F = pts.map((q, i) => {
+    if (!q.r || q.in || q.out || n < 3 || (!closed && (i === 0 || i === n - 1))) return null;
+    const a = pts[(i - 1 + n) % n], c = pts[(i + 1) % n];
+    return a.out || c.in ? null : cornerFillet(A[(i - 1 + n) % n], A[i], A[(i + 1) % n], q.r);
+  });
+  const out = [`M${S(F[0] ? F[0].p2 : A[0])}`];
+  const to = (j, i) => {
+    const a = pts[j], b = pts[i];
+    if (F[i]) out.push(`L${S(F[i].p1)}A${f(F[i].r)} ${f(F[i].r)} 0 0 ${F[i].sweep} ${S(F[i].p2)}`);
+    else if (a.out || b.in) {
+      const ao = a.out || [0, 0], bi = b.in || [0, 0];
+      out.push(`C${S([A[j][0] + ao[0] * w, A[j][1] + ao[1] * h])} ${S([A[i][0] + bi[0] * w, A[i][1] + bi[1] * h])} ${S(A[i])}`);
+    } else out.push(`L${S(A[i])}`);
+  };
+  for (let i = 1; i < n; i++) to(i - 1, i);
+  if (closed) { if (n > 2) to(n - 1, 0); out.push('Z'); }
   return out.join('');
 }
 /** Page-inch points (with handles in inches) -> a path shape's box and its
@@ -23939,6 +24087,7 @@ function pathFromInches(pts, closed, rings) {
     const q = { x: fr(p.x, x0, w), y: fr(p.y, y0, h) };
     if (p.out) q.out = [+(p.out[0] / w).toFixed(4), +(p.out[1] / h).toFixed(4)];
     if (p.in) q.in = [+(p.in[0] / w).toFixed(4), +(p.in[1] / h).toFixed(4)];
+    if (p.r > 0) q.r = +(+p.r).toFixed(3);            // a live corner: inches, not a fraction
     return q;
   });
   return { x: +x0.toFixed(3), y: +y0.toFixed(3), w: +w.toFixed(3), h: +h.toFixed(3), closed: !!closed,
@@ -24080,7 +24229,7 @@ function pathToInches(sh, points = sh.points) {
   const r = v => +(+v).toFixed(3);
   return (points || []).map(p => ({ x: r(sh.x + p.x * sh.w), y: r(sh.y + p.y * sh.h),
     ...(p.in ? { in: [r(p.in[0] * sh.w), r(p.in[1] * sh.h)] } : {}),
-    ...(p.out ? { out: [r(p.out[0] * sh.w), r(p.out[1] * sh.h)] } : {}) }));
+    ...(p.out ? { out: [r(p.out[0] * sh.w), r(p.out[1] * sh.h)] } : {}), ...(p.r > 0 ? { r: p.r } : {}) }));
 }
 /** Its further outlines (holes, islands), the same way. */
 const pathRingsInches = sh => (sh.rings || []).map(r => pathToInches(sh, r));
@@ -24167,6 +24316,7 @@ function _setPathValidate(id, o) {
     const ok = Array.isArray(o.set) && o.set.length && o.set.every(m => m && Number.isInteger(m.i) && m.i >= 0
       && (m.ring == null || Number.isInteger(m.ring)) && m.i < ringN(m)
       && ['x', 'y'].every(k => m[k] == null || (typeof m[k] === 'number' && isFinite(m[k])))
+      && (m.r == null || (typeof m.r === 'number' && m.r >= 0 && m.r <= 5))
       && ['in', 'out'].every(k => m[k] == null || (Array.isArray(m[k]) && m[k].length === 2 && m[k].every(v => typeof v === 'number' && isFinite(v)))));
     return ok ? { ok: true } : { ok: false, error: `setPath: set is [{i, x?, y?, in?, out?}…] with i from 0 to ${n - 1}`
       + `${sh.rings ? ` (ring: 1 to ${sh.rings.length} for a point of a further outline)` : ''} — ${how}` };
@@ -24187,6 +24337,7 @@ function _setPathApply(id, o) {
       if (m.x != null) p.x = m.x;
       if (m.y != null) p.y = m.y;
       for (const k of ['in', 'out']) if (k in m) { if (m[k] == null) delete p[k]; else p[k] = m[k]; }
+      if ('r' in m) { if (m.r > 0) p.r = m.r; else delete p.r; }
     });
   }
   pathPut(sh, pts, closed, rings);
@@ -24541,10 +24692,251 @@ function _flattenApply(id) {
     cs = outlinesTurn(outlinesBool(sh.op, parts), sh);
     if (!cs.length) throw new Error(`nothing is left of '${id}' to flatten — its shapes do not ${sh.op === 'intersect' ? 'overlap' : 'leave an area'}`);
   } else cs = shapeOutlines(sh);
-  for (const k of ['op', 'parts', 'sides', 'inner', 'r', 'corner', 'rot', 'skew', 'flip', 'points', 'rings']) delete sh[k];
+  shapeBecomePath(sh, cs);
+  return { id, was, points: sh.points.length, ...(sh.rings ? { rings: sh.rings.length } : {}), box: { x: sh.x, y: sh.y, w: sh.w, h: sh.h } };
+}
+/** A shape takes these outlines as its own and is a pen path from here on. */
+function shapeBecomePath(sh, cs) {
+  for (const k of ['op', 'parts', 'sides', 'inner', 'r', 'corner', 'rot', 'skew', 'flip', 'points', 'rings', 'ends']) delete sh[k];
   sh.kind = 'path';
   pathPut(sh, cs[0].points, cs[0].closed !== false, cs.slice(1).map(c => c.points));
-  return { id, was, points: sh.points.length, ...(sh.rings ? { rings: sh.rings.length } : {}), box: { x: sh.x, y: sh.y, w: sh.w, h: sh.h } };
+}
+// ---- path tools: live corners, simplify, offset, outline stroke -----------------
+// Four things a drawing program does to an outline, as verbs and as rows of
+// the right-click menu's Path ▸. Live corners are a look (`r` on a point,
+// drawn by the engine, taken off again by r = 0); the other three rewrite
+// the points, with paper.js doing the curve fitting and the offsetting.
+const OFFSET_SRC = 'https://cdn.jsdelivr.net/npm/paperjs-offset@1.0.8/dist/index.umd.min.js';
+async function offsetReady() {
+  await paperReady();
+  if (!window.paperjsOffset) await new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = OFFSET_SRC;
+    s.onload = ok;
+    s.onerror = () => { s.remove(); no(new Error('the geometry for offset did not load (cdn.jsdelivr.net) — check the connection, then try again')); };
+    document.head.appendChild(s);
+  });
+  if (!window.paperjsOffset) throw new Error('the geometry for offset loaded but did not start — reload the editor and try again');
+  return window.paperjsOffset.PaperOffset;
+}
+const _pathToolTarget = (id, kinds, what) => {
+  const sh = shapeOf(id);
+  if (!sh) return { ok: false, error: `no shape '${id}'` };
+  if (!kinds.includes(sh.kind)) return { ok: false, error: `'${id}' is a ${sh.kind} — ${what}` };
+  if (isLocked(id)) return { ok: false, error: `'${id}' is locked — unlock it first` };
+  if (masterItemOf(id)) return { ok: false, error: 'a shared-layout shape is changed on its layout' };
+  return { ok: true, sh };
+};
+/** A pen path's outlines as it draws them, live corners worked in, in page
+ *  inches and before any turn: [{points, closed}…]. */
+const pathDrawnOutlines = sh => pathFromD(pathD(sh.points, sh.closed !== false, sh.x, sh.y, sh.w, sh.h, sh.rings), true);
+const PAPER_K = 100;
+function _paperOf(cs) {
+  const P = _paper, K = PAPER_K, pt = v => new P.Point(v[0] * K, v[1] * K);
+  const mk = o => {
+    const path = new P.Path({ insert: false });
+    o.points.forEach(p => path.add(new P.Segment(pt([p.x, p.y]), p.in ? pt(p.in) : null, p.out ? pt(p.out) : null)));
+    path.closed = !!o.closed;
+    return path;
+  };
+  if (cs.length === 1) return mk(cs[0]);
+  const cp = new P.CompoundPath({ insert: false, fillRule: 'evenodd' });
+  cs.forEach(o => cp.addChild(mk(o)));
+  return cp;
+}
+function _paperOutlines(item) {
+  const K = PAPER_K, r = v => +(v / K).toFixed(4), nz = h => Math.abs(h.x) > 1e-6 || Math.abs(h.y) > 1e-6;
+  return (item.children && item.children.length ? item.children : [item])
+    .filter(p => p.segments && p.segments.length > 1 && (!p.closed || Math.abs(p.area) > 1e-4 * K * K))
+    .sort((a, b) => Math.abs(b.area || 0) - Math.abs(a.area || 0))
+    .map(p => ({ closed: !!p.closed, points: p.segments.map(s => ({ x: r(s.point.x), y: r(s.point.y),
+      ...(nz(s.handleIn) ? { in: [r(s.handleIn.x), r(s.handleIn.y)] } : {}),
+      ...(nz(s.handleOut) ? { out: [r(s.handleOut.x), r(s.handleOut.y)] } : {}) })) }));
+}
+const _paperTidy = () => { try { _paper.project.clear(); } catch (e) { swallowed('paper tidy', e); } };
+
+// roundCorners(id, r, [indexes]?): a live radius on the corners of a path.
+const ROUND_HOW = 'roundCorners(id, r, [indexes]?) — r in inches (0 takes the rounding off); indexes pick points of the outline (read_report lists them), none means every corner';
+function _roundCornersValidate(id, r, idx) {
+  const t = _pathToolTarget(id, PART_KINDS.filter(k => k !== 'ellipse'), 'corners round on a path, rectangle, triangle, arrow, polygon or star');
+  if (!t.ok) return t;
+  if (!(typeof r === 'number' && r >= 0 && r <= 5)) return { ok: false, error: ROUND_HOW };
+  if (idx != null && !(Array.isArray(idx) && idx.length && idx.every(i => Number.isInteger(i) && i >= 0))) return { ok: false, error: ROUND_HOW };
+  return { ok: true };
+}
+function _roundCornersApply(id, r, idx) {
+  const sh = shapeOf(id), was = sh.kind;
+  if (was !== 'path') {
+    // The shape's plain corners first (a rectangle's own radius would be baked in as arcs).
+    delete sh.r; delete sh.corner;
+    shapeBecomePath(sh, shapeOutlines(sh));
+  }
+  let n = 0;
+  const each = (list, pick) => list.forEach((p, i) => {
+    if ((pick && !pick.includes(i)) || p.in || p.out) return;
+    if (r > 0) p.r = +r.toFixed(3); else delete p.r;
+    n++;
+  });
+  each(sh.points, idx || null);
+  if (!idx) (sh.rings || []).forEach(rg => each(rg, null));
+  return { id, r, corners: n, ...(was !== 'path' ? { was } : {}) };
+}
+
+// simplifyPath(id, tolerance): the same outline from fewer points.
+const SIMPLIFY_HOW = 'simplifyPath(id, tolerance?) — a pen path redrawn from fewer points, within `tolerance` inches of where it ran (0.02 by default, 0.002 to 0.5)';
+/** One outline (page inches) refitted: corners kept as corners, the runs
+ *  between them as few curves as stay within tol. Needs paperReady(). */
+function outlineSimplified(o, tol) {
+  const P = _paper, K = PAPER_K, pts = o.points, n = pts.length;
+  if (n < 3) return o;
+  const prev = i => pts[(i - 1 + n) % n], next = i => pts[(i + 1) % n];
+  const tin = i => { const p = pts[i], a = prev(i); return p.in ? [-p.in[0], -p.in[1]] : a.out ? [p.x - a.x - a.out[0], p.y - a.y - a.out[1]] : [p.x - a.x, p.y - a.y]; };
+  const tout = i => { const p = pts[i], b = next(i); return p.out ? p.out : b.in ? [b.x + b.in[0] - p.x, b.y + b.in[1] - p.y] : [b.x - p.x, b.y - p.y]; };
+  const corner = i => {
+    if (!o.closed && (i === 0 || i === n - 1)) return true;
+    const a = tin(i), b = tout(i), la = Math.hypot(...a), lb = Math.hypot(...b);
+    return la < 1e-9 || lb < 1e-9 || (a[0] * b[0] + a[1] * b[1]) / (la * lb) < Math.cos(35 * Math.PI / 180);
+  };
+  const corners = pts.map((_, i) => i).filter(corner);
+  const sample = (a, b, into) => {
+    if (a.out || b.in) for (let k = 1; k < 12; k++) { const m = pathSplitAt(a, b, k / 12).mid; into.push([m.x, m.y]); }
+    into.push([b.x, b.y]);
+  };
+  const fit = (run, closed) => {
+    if (run.length < 3) return run.map(v => ({ x: v[0], y: v[1] }));
+    // A straight run is its two ends, with no handles to tidy later.
+    const a = run[0], b = run[run.length - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (!closed && L > 1e-9 && run.every(v => Math.abs((v[0] - a[0]) * (b[1] - a[1]) - (v[1] - a[1]) * (b[0] - a[0])) / L <= tol / 2))
+      return [{ x: a[0], y: a[1] }, { x: b[0], y: b[1] }];
+    const path = new P.Path({ segments: run.map(v => [v[0] * K, v[1] * K]), closed, insert: false });
+    path.simplify(tol * K);
+    return _paperOutlines(path)[0] ? _paperOutlines(path)[0].points : run.map(v => ({ x: v[0], y: v[1] }));
+  };
+  if (!corners.length) {
+    // A closed, smooth loop: one fit, all the way round.
+    const run = [[pts[0].x, pts[0].y]];
+    for (let i = 0; i < n; i++) sample(pts[i], next(i), run);
+    run.pop();
+    return { closed: true, points: fit(run, true) };
+  }
+  const out = [];
+  const segs = o.closed ? corners.length : corners.length - 1;
+  for (let c = 0; c < segs; c++) {
+    const from = corners[c], to = corners[(c + 1) % corners.length];
+    const run = [[pts[from].x, pts[from].y]];
+    for (let i = from; ; i = (i + 1) % n) { sample(pts[i], next(i), run); if ((i + 1) % n === to) break; }
+    const piece = fit(run, false);
+    // Pieces meet at a corner: the corner keeps the handle each side gives it.
+    if (out.length) { const last = out[out.length - 1]; if (piece[0].out) last.out = piece[0].out; piece.shift(); }
+    out.push(...piece);
+  }
+  if (o.closed) { const last = out.pop(); if (last.in) out[0].in = last.in; }
+  return { closed: !!o.closed, points: out };
+}
+function _simplifyValidate(id, tol) {
+  const t = _pathToolTarget(id, ['path'], 'simplify works on a pen path — flatten(id) makes one of another shape');
+  if (!t.ok) return t;
+  if (tol != null && !(typeof tol === 'number' && tol >= 0.002 && tol <= 0.5)) return { ok: false, error: SIMPLIFY_HOW };
+  if (!_paper) return { ok: false, error: 'the geometry for simplify is not loaded yet — send the same call again' };
+  return { ok: true };
+}
+function _simplifyApply(id, tol) {
+  const sh = shapeOf(id);
+  const cs = [{ points: pathToInches(sh), closed: sh.closed !== false }, ...pathRingsInches(sh).map(points => ({ points, closed: true }))];
+  const before = cs.reduce((a, c) => a + c.points.length, 0);
+  let res;
+  try { res = cs.map(c => outlineSimplified(c, tol ?? 0.02)).filter(c => c.points.length > 1); } finally { _paperTidy(); }
+  const after = res.reduce((a, c) => a + c.points.length, 0);
+  if (!res.length || after >= before) return { id, points: before, was: before, unchanged: true };
+  pathPut(sh, res[0].points, res[0].closed, res.slice(1).filter(c => c.points.length > 2).map(c => c.points));
+  return { id, points: after, was: before, box: { x: sh.x, y: sh.y, w: sh.w, h: sh.h } };
+}
+
+// offsetPath(id, by, {join, copy}): the outline grown or shrunk by a distance.
+const OFFSET_HOW = 'offsetPath(id, by, {join: "round" | "miter" | "bevel", copy: true}?) — a closed path grown (by > 0) or shrunk (by < 0) by that many inches; copy: true leaves the path and puts the result behind it';
+function _offsetValidate(id, by, o) {
+  const t = _pathToolTarget(id, ['path'], 'offset works on a closed pen path — flatten(id) makes one of another shape');
+  if (!t.ok) return t;
+  if (t.sh.closed === false) return { ok: false, error: `'${id}' is an open line — outlineStroke(id) makes a shape of its stroke` };
+  if (!(typeof by === 'number' && isFinite(by) && by !== 0 && Math.abs(by) <= 5)) return { ok: false, error: OFFSET_HOW };
+  if (o != null && (typeof o !== 'object' || (o.join != null && !['round', 'miter', 'bevel'].includes(o.join))
+      || Object.keys(o).some(k => !['join', 'copy'].includes(k)))) return { ok: false, error: OFFSET_HOW };
+  if (!_paper || !window.paperjsOffset) return { ok: false, error: 'the geometry for offset is not loaded yet — send the same call again' };
+  return { ok: true };
+}
+function _pathToolPut(sh, cs, copy) {
+  if (!copy) {
+    for (const k of ['ends']) delete sh[k];
+    pathPut(sh, cs[0].points, true, cs.slice(1).filter(c => c.points.length > 2).map(c => c.points));
+    return sh;
+  }
+  const nid = freeShapeId('path');
+  const twin = { ...clone(sh), id: nid };
+  delete twin.rings; delete twin.textPath; delete twin.image;
+  Object.assign(twin, pathFromInches(cs[0].points, true, cs.slice(1).filter(c => c.points.length > 2).map(c => c.points)));
+  // Before it in the list at the same layer: drawn behind what it was made from.
+  layout.shapes.splice(layout.shapes.indexOf(sh), 0, twin);
+  return twin;
+}
+function _offsetApply(id, by, o = {}) {
+  const sh = shapeOf(id), PO = window.paperjsOffset.PaperOffset, K = PAPER_K;
+  let cs;
+  try {
+    const item = _paperOf(pathDrawnOutlines(sh).map(c => ({ ...c, closed: true })));
+    if (item.reorient) item.reorient(false, true);
+    cs = _paperOutlines(PO.offset(item, by * K, { join: (o && o.join) || 'round', insert: false })).map(c => ({ ...c, closed: true }));
+  } finally { _paperTidy(); }
+  if (!cs.length) throw new Error(`nothing is left of '${id}' ${Math.abs(by)}in in from its edge`);
+  const got = _pathToolPut(sh, cs, !!(o && o.copy));
+  return { id: got.id, ...(got !== sh ? { from: id } : {}), by, points: got.points.length, ...(got.rings ? { rings: got.rings.length } : {}),
+           box: { x: got.x, y: got.y, w: got.w, h: got.h } };
+}
+
+// outlineStroke(id, {cap, join}): the line's own thickness as a filled shape.
+const STROKE_HOW = 'outlineStroke(id, {cap: "butt" | "round", join: "miter" | "round" | "bevel"}?) — a path\'s or line\'s stroke becomes a filled shape of the same colour, with points to edit; a filled path keeps its fill and the outline comes back as a second shape';
+function _outlineStrokeValidate(id, o) {
+  const t = _pathToolTarget(id, ['path', 'line'], 'outline stroke works on a pen path or a line — flatten(id) makes a path of another shape');
+  if (!t.ok) return t;
+  const st = dressedObj(t.sh);
+  if (!st.stroke || st.stroke === 'none' || !(+st.sw > 0)) return { ok: false, error: `'${id}' has no stroke to outline — setShape(id, {stroke, sw}) first` };
+  if (o != null && (typeof o !== 'object' || (o.cap != null && !['butt', 'round'].includes(o.cap)) || (o.join != null && !['round', 'miter', 'bevel'].includes(o.join))
+      || Object.keys(o).some(k => !['cap', 'join'].includes(k)))) return { ok: false, error: STROKE_HOW };
+  if (!_paper || !window.paperjsOffset) return { ok: false, error: 'the geometry for outline stroke is not loaded yet — send the same call again' };
+  return { ok: true };
+}
+function _outlineStrokeApply(id, o = {}) {
+  const sh = shapeOf(id), PO = window.paperjsOffset.PaperOffset, K = PAPER_K, P = _paper;
+  const st = dressedObj(sh), half = +st.sw / 2;
+  const src = sh.kind === 'line' ? [{ closed: false, points: [{ x: sh.x, y: sh.y }, { x: sh.x + sh.w, y: sh.y + sh.h }] }] : pathDrawnOutlines(sh);
+  let cs;
+  try {
+    let acc = null;
+    src.forEach((c, i) => {
+      const band = PO.offsetStroke(_paperOf([{ ...c, closed: sh.kind === 'path' && (i > 0 || sh.closed !== false) }]), half * K,
+        { cap: (o && o.cap) || 'butt', join: (o && o.join) || 'miter', insert: false });
+      acc = acc ? acc.unite(band, { insert: false }) : band;
+    });
+    cs = _paperOutlines(acc).map(c => ({ ...c, closed: true }));
+  } finally { _paperTidy(); }
+  if (!cs.length) throw new Error(`the stroke of '${id}' left no shape`);
+  const filled = sh.kind === 'path' && sh.closed !== false && st.fill && st.fill !== 'none';
+  let got;
+  if (filled) {
+    // The fill stays where it is, without its outline; the outline is a shape of its own, above it.
+    const nid = freeShapeId('path');
+    got = { id: nid, page: sh.page, kind: 'path', ...pathFromInches(cs[0].points, true, cs.slice(1).filter(c => c.points.length > 2).map(c => c.points)),
+            fill: st.stroke, stroke: 'none', sw: 0.02, z: sh.z ?? 2, ...(sh.alpha != null ? { alpha: sh.alpha } : {}) };
+    layout.shapes.splice(layout.shapes.indexOf(sh) + 1, 0, got);
+    sh.stroke = 'none';
+  } else {
+    if (sh.kind === 'line') { sh.kind = 'path'; delete sh.ends; }
+    delete sh.textPath; delete sh.dash;
+    pathPut(sh, cs[0].points, true, cs.slice(1).filter(c => c.points.length > 2).map(c => c.points));
+    sh.fill = st.stroke; sh.stroke = 'none';
+    got = sh;
+  }
+  return { id: got.id, ...(got !== sh ? { from: id } : {}), points: got.points.length, ...(got.rings ? { rings: got.rings.length } : {}),
+           box: { x: got.x, y: got.y, w: got.w, h: got.h } };
 }
 /** Pathfinder: the selected shapes become ONE compound. The back object
  *  (lowest in the stack) is parts[0]; its look is the compound's. */
@@ -24606,6 +24998,25 @@ function _releaseApply(id) {
   return { released: out };
 }
 
+/** Ramer-Douglas-Peucker: a run of points without those within `tol` of the
+ *  line between their neighbours. */
+function pencilThin(pts, tol) {
+  if (pts.length < 3) return pts.slice();
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    const ax = pts[a].x, ay = pts[a].y, dx = pts[b].x - ax, dy = pts[b].y - ay, L = Math.hypot(dx, dy) || 1e-9;
+    let far = -1, most = tol;
+    for (let i = a + 1; i < b; i++) {
+      // A run that ends where it began has no line to measure from: how far from its start, then.
+      const dist = L < 1e-6 ? Math.hypot(pts[i].x - ax, pts[i].y - ay) : Math.abs((pts[i].x - ax) * dy - (pts[i].y - ay) * dx) / L;
+      if (dist > most) { most = dist; far = i; }
+    }
+    if (far > 0) { keep[far] = 1; stack.push([a, far], [far, b]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
 // The pen: an armed click-sequence on the page. Points in page inches until
 // the path is finished, then pathFromInches stores it as fractions.
 let pen = null;
@@ -24625,14 +25036,31 @@ function penWire(d) {
     svg.style.cssText = `position:absolute;left:0;top:0;width:${PAGE_W_IN}in;height:${PAGE_H_IN}in;pointer-events:none;z-index:99999`;
     const g = pathFromInches(pen.pts, false);
     svg.innerHTML = `<path d="${pathD(g.points, false, g.x, g.y, g.w, g.h)}" fill="none" stroke="#2F80ED" stroke-width="0.02"/>`
-      + pen.pts.map((p, i) => `<circle cx="${p.x}" cy="${p.y}" r="${i === 0 ? 0.06 : 0.045}" fill="#fff" stroke="#2F80ED" stroke-width="0.015"/>`).join('');
+      + (pen.free ? '' : pen.pts.map((p, i) => `<circle cx="${p.x}" cy="${p.y}" r="${i === 0 ? 0.06 : 0.045}" fill="#fff" stroke="#2F80ED" stroke-width="0.015"/>`).join(''));
     pen.page.appendChild(svg);
   };
   const finish = async closed => {
     const p = pen; pen = null;
     d.querySelectorAll('.ds-penpreview').forEach(x => x.remove());
     d.documentElement.classList.remove('ds-pen-arm');
-    if (!p || p.pts.length < 2) { tell('pen put away — a path needs two points'); return; }
+    if (!p || p.pts.length < 2) { tell(`${p && p.free ? 'pencil' : 'pen'} put away — a path needs two points`); return; }
+    if (p.free) {
+      // The hand's hundreds of samples, as the few curves they trace: thinned
+      // first (so a tremor is not read as a corner), closed when the line
+      // comes back to where it began, then fitted.
+      p.pts = pencilThin(p.pts, 0.012);
+      const a = p.pts[0], z = p.pts[p.pts.length - 1];
+      const len = p.pts.reduce((t, q, i) => i ? t + Math.hypot(q.x - p.pts[i - 1].x, q.y - p.pts[i - 1].y) : 0, 0);
+      if (len < 0.05) { tell('pencil put away — too short a line'); return; }
+      closed = p.pts.length > 3 && len > 0.6 && Math.hypot(z.x - a.x, z.y - a.y) < 0.14;
+      if (closed) p.pts.pop();
+      try {
+        await paperReady();
+        p.pts = outlineSimplified({ points: p.pts, closed }, 0.025).points;
+      } catch (e) { swallowed('pencil: curve fitting', e); }
+      finally { if (_paper) _paperTidy(); }
+      if (p.pts.length < 2) { tell('pencil put away — too short a line'); return; }
+    }
     const r = await changeDoc(() => _pilotApplyAddPath({ page: p.pid, points: p.pts, closed }));
     setSel($('out').contentDocument, [r.id]);
     tell(`path drawn — ${p.pts.length} points; double-click it to edit them`);
@@ -24644,7 +25072,10 @@ function penWire(d) {
     const r = p.getBoundingClientRect();
     return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
   });
-  d.addEventListener('pointerdown', e => {
+  // On the WINDOW, in capture: ahead of every listener the page's document
+  // has, so a stroke that starts on an object draws there and does not drag it.
+  const W = d.defaultView;
+  W.addEventListener('pointerdown', e => {
     if (!pen) return;
     const pg = pageAt(e);
     if (!pg) return;
@@ -24654,6 +25085,7 @@ function penWire(d) {
     const mount = pg.querySelector('[data-ds-mount]');
     pen.pid = mount ? (/^\d+$/.test(mount.dataset.dsMount) ? +mount.dataset.dsMount : mount.dataset.dsMount) : visiblePageId();
     const q = at(e, pg);
+    if (pen.free) { pen.pts = [{ x: q.x, y: q.y }]; pen.down = true; preview(); return; }
     if (pen.pts.length > 2) {
       const f = pen.pts[0];
       if (Math.hypot(q.x - f.x, q.y - f.y) < 0.08) { finish(true); return; }
@@ -24663,13 +25095,21 @@ function penWire(d) {
     pen.drag = pt;
     preview();
   }, true);
-  d.addEventListener('pointermove', e => {
+  W.addEventListener('pointermove', e => {
+    if (pen && pen.free && pen.down && (e.buttons & 1)) {
+      const q = at(e, pen.page), l = pen.pts[pen.pts.length - 1];
+      if (Math.hypot(q.x - l.x, q.y - l.y) > 0.012) { pen.pts.push({ x: q.x, y: q.y }); preview(); }
+      return;
+    }
     if (!pen || !pen.drag || !(e.buttons & 1)) return;
     const q = at(e, pen.page);
     const dx = q.x - pen.drag.x, dy = q.y - pen.drag.y;
     if (Math.hypot(dx, dy) > 0.03) { pen.drag.out = [dx, dy]; pen.drag.in = [-dx, -dy]; preview(); }
   }, true);
-  d.addEventListener('pointerup', () => { if (pen) pen.drag = null; }, true);
+  W.addEventListener('pointerup', () => {
+    if (pen && pen.free && pen.down) { pen.down = false; finish(false); return; }
+    if (pen) pen.drag = null;
+  }, true);
   // The pen's clicks do not take focus (pointerdown is prevented), so Enter
   // and Escape usually reach the editor's own window: it calls this.
   d.__dsPenFinish = closed => finish(closed);
@@ -25355,6 +25795,13 @@ $('shapepop').querySelector('[data-spacer]').addEventListener('click', async () 
   setSel($('out').contentDocument, [r.id]);
   const sh = shapeOf(r.id);
   tell(`spacer holding ${sh.h}in — size it to the gap you want; things it touches keep it when one moves`);
+});
+$('shapepop').querySelector('[data-pencil]').addEventListener('click', () => {
+  $('shapepop').hidden = true;
+  pen = { free: true, pts: [], page: null, pid: null, drag: null };
+  $('out').contentDocument.documentElement.classList.add('ds-pen-arm');
+  paperReady().catch(e => swallowed('pencil: curve fitting', e));     // fetched while the hand is still moving
+  tell('pencil: press and drag to draw — let go and the line is smoothed; Esc puts it away');
 });
 $('shapepop').querySelector('[data-pen]').addEventListener('click', () => {
   $('shapepop').hidden = true;
@@ -37307,6 +37754,26 @@ const PILOT_BATCH_VERBS = {
       if (!(+n >= 1 && +n <= 100)) return { ok: false, error: 'a count from 1 to 100' };
       return { ok: true };
     }, apply: (ids, n, dx, dy) => ({ copies: stepRepeatIds([].concat(ids), Math.round(+n), +dx || 0, +dy || 0) }) },
+  // Repeat around a centre (a ring of 12) and as a grid (5 by 8): the count is
+  // the whole set, the original included.
+  repeatAround: { validate: (ids, n, cx, cy, angle) => {
+      const list = [].concat(ids || []);
+      const bad = list.find(id => !(shapeOf(id) || boxOf(id) || (tableOf(id) && !tableOf(id).flow)));
+      const how = 'repeatAround(ids, count, cx, cy, angle?) — count in all (2 to 72) around the centre cx, cy in page inches; angle between them in degrees (a full circle shared out when left off)';
+      if (!list.length || bad) return { ok: false, error: `repeatAround takes shapes, text boxes and placed tables${bad ? ` — '${bad}' is none of those` : ''}` };
+      if (!(Number.isInteger(n) && n >= 2 && n <= 72) || ![cx, cy].every(v => typeof v === 'number' && isFinite(v))
+          || (angle != null && !(typeof angle === 'number' && isFinite(angle) && angle !== 0))) return { ok: false, error: how };
+      return { ok: true };
+    }, apply: (ids, n, cx, cy, angle) => ({ copies: repeatAroundIds([].concat(ids), n, cx, cy, angle ?? 360 / n), angle: +(angle ?? 360 / n).toFixed(3) }) },
+  repeatGrid: { validate: (ids, cols, rows, dx, dy) => {
+      const list = [].concat(ids || []);
+      const bad = list.find(id => !(shapeOf(id) || boxOf(id) || (tableOf(id) && !tableOf(id).flow)));
+      const how = 'repeatGrid(ids, cols, rows, dx, dy) — cols by rows in all (up to 200), the original the top-left one; dx across and dy down between them, inches';
+      if (!list.length || bad) return { ok: false, error: `repeatGrid takes shapes, text boxes and placed tables${bad ? ` — '${bad}' is none of those` : ''}` };
+      if (![cols, rows].every(v => Number.isInteger(v) && v >= 1) || cols * rows < 2 || cols * rows * list.length > 200
+          || ![dx, dy].every(v => typeof v === 'number' && isFinite(v))) return { ok: false, error: how };
+      return { ok: true };
+    }, apply: (ids, cols, rows, dx, dy) => ({ copies: repeatGridIds([].concat(ids), cols, rows, dx, dy) }) },
   addSource: { validate: (id, t, u) => _pilotValidateAddSource(id, t, u),
                apply: (id, t, u) => _pilotApplyAddSource(id, t, u) },
   editSource: { validate: (id, p) => _pilotValidateEditSource(id, p),
@@ -37355,6 +37822,12 @@ const PILOT_BATCH_VERBS = {
                                       if (layout.swatches && !Object.keys(layout.swatches).length) delete layout.swatches;
                                       return { swatch: n, hex: hx || null }; } },
   addPath: { validate: o => _addPathValidate(o), apply: o => _pilotApplyAddPath(o) },
+  // Path tools: a live radius on corners; fewer points; an outline grown or
+  // shrunk; a stroke as a filled shape.
+  roundCorners: { validate: (id, r, idx) => _roundCornersValidate(id, r, idx), apply: (id, r, idx) => _roundCornersApply(id, r, idx) },
+  simplifyPath: { ready: paperReady, validate: (id, tol) => _simplifyValidate(id, tol), apply: (id, tol) => _simplifyApply(id, tol) },
+  offsetPath: { ready: offsetReady, validate: (id, by, o) => _offsetValidate(id, by, o), apply: (id, by, o) => _offsetApply(id, by, o) },
+  outlineStroke: { ready: offsetReady, validate: (id, o) => _outlineStrokeValidate(id, o), apply: (id, o) => _outlineStrokeApply(id, o) },
   // An SVG file as editable shapes: one pen path per drawn element, grouped.
   importSvg: { ready: o => svgImportRead(o), validate: o => _importSvgValidate(o), apply: o => _importSvgApply(o) },
   setPath: { validate: (id, o) => _setPathValidate(id, o), apply: (id, o) => _setPathApply(id, o) },
@@ -38464,6 +38937,23 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
   async setMargins(mg, master) { return _pilotOne('setMargins', [mg, master]); },
   async createGuides(o) { return _pilotOne('createGuides', [o]); },
   async stepRepeat(ids, count, dx = 0, dy = 0) { return _pilotOne('stepRepeat', [ids, count, dx, dy]); },
+  /** repeatAround(ids, count, cx, cy, angle?) — `count` in all around the
+   *  centre (page inches), each copy turned about it and turned itself: a
+   *  ring of 12 is count 12. repeatGrid(ids, cols, rows, dx, dy) — cols by
+   *  rows in all, the original the top-left one. One undo step each. */
+  async repeatAround(ids, count, cx, cy, angle) { return _pilotOne('repeatAround', [ids, count, cx, cy, angle ?? null]); },
+  async repeatGrid(ids, cols, rows, dx, dy) { return _pilotOne('repeatGrid', [ids, cols, rows, dx, dy]); },
+  /** Path tools. roundCorners(id, r, [indexes]?) — a live corner radius
+   *  (inches) on a path's corners, every one or the points named; 0 takes it
+   *  off; a rectangle, triangle, arrow, polygon or star becomes a path first.
+   *  simplifyPath(id, tolerance?) — the same outline from fewer points.
+   *  offsetPath(id, by, {join, copy}?) — a closed path grown or shrunk by
+   *  `by` inches. outlineStroke(id, {cap, join}?) — the stroke as a filled
+   *  shape. */
+  async roundCorners(id, r, idx) { return _pilotOne('roundCorners', [id, r, idx ?? null]); },
+  async simplifyPath(id, tol) { return _pilotOne('simplifyPath', [id, tol ?? null]); },
+  async offsetPath(id, by, o) { return _pilotOne('offsetPath', [id, by, o ?? null]); },
+  async outlineStroke(id, o) { return _pilotOne('outlineStroke', [id, o ?? null]); },
   async defineSwatch(name, hex) { return docsync.api.batch([{ verb: 'defineSwatch', args: [name, hex] }]); },
   /** Conditional text: setCondition(name, false) hides every [words]{?name}
    *  in the document; true shows it again. print and web are automatic. */

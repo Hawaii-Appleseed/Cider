@@ -1325,6 +1325,30 @@ Google Doc import exist, and were never listed here.
     resolves them. Not carried, and said in the answer's `leftOut`: words,
     pictures, gradients (the first colour stands), clips and masks. Up to
     300 shapes an import.
+    **Path tools (2026-12-11).** *Live corners*: a path point may carry
+    `r`, a corner radius in inches, drawn by the engine as an arc where both
+    sides of the point are straight (`layout.corner_fillet`; the radius gives
+    way at half a side). The points stay where they are, so the radius is
+    changed or taken off later and does not stretch when the path is
+    resized; pilot `roundCorners(id, r, [indexes]?)` (a rectangle,
+    triangle, arrow, polygon or star becomes a path first) and `setPath`'s
+    `set: [{i, r}]`. *Simplify* (`simplifyPath(id, tolerance?)`): the same
+    outline from fewer points — corners kept (a turn past 35°), the runs
+    between them refitted by paper.js. *Offset* (`offsetPath(id, by, {join,
+    copy}?)`): a closed path grown or shrunk by a distance, holes going the
+    other way; `copy` puts the result behind the path (a halo). *Outline
+    stroke* (`outlineStroke(id, {cap, join}?)`): a path's or line's stroke
+    as a filled shape; a filled path keeps its fill and the outline comes
+    back as a second shape. Offset and outline stroke use paperjs-offset,
+    fetched on first use like paper.js. All four are rows of right-click ▸
+    Path ▸. *The pencil* (Shapes ▸ Pencil, Insert ▸ Pencil): press and
+    drag; the samples are thinned, closed when the line comes back to its
+    start, and fitted into a few curves. The pen and pencil now take the
+    press ahead of the page's own listeners, so a stroke may start on an
+    object. *Repeats*: `repeatAround(ids, count, cx, cy, angle?)` (count in
+    all, each copy turned about the centre and turned itself) and
+    `repeatGrid(ids, cols, rows, dx, dy)`, beside Step and repeat in the
+    right-click menu.
 
 ### Not worth doing here, and why
 
