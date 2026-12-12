@@ -235,6 +235,15 @@ out=$(WT_AUTOSHIP_SETTLE=0 "$wt" autoship 2>&1); rc=$?
 { [ "$rc" = 0 ] && [ "$(hubhead)" = "$before" ] && [ "$(cat "$STATE_DIR/autoship-last")" = "$(cider_head)" ] && [ "$(alog)" = "$log0" ]; } \
   && ok "a merge that touches nothing the hub carries is recorded, not shipped" || fail "autoship ignores a merge the hub does not carry" "rc=$rc" "$out"
 
+# The editor is written as parts (docsync/editor/parts/) and shipped as one file:
+# a merge that changes only a part is an editor change too (2026-12-12: Ask
+# Claude's #252 touched only parts/ask-claude.js and was recorded, not shipped).
+cmerge docsync/editor/parts/ask.js "part v1"
+before=$(hubhead)
+out=$(WT_AUTOSHIP_SETTLE=0 "$wt" autoship 2>&1); rc=$?
+{ [ "$rc" = 0 ] && [ "$(hubhead)" != "$before" ]; } \
+  && ok "a merge that changes only an editor part is shipped" || fail "autoship ships an editor part" "rc=$rc" "$out" "$(alog | tail -5)"
+
 cmerge docsync/editor/edit.html "edit v2"
 before=$(hubhead)
 out=$(STUB_REFUSE=1 WT_AUTOSHIP_SETTLE=0 "$wt" autoship 2>&1); rc=$?

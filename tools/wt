@@ -699,7 +699,7 @@ cmd_ship_after_merge() {
 # moves again; any other failure is retried on the next runs, three times in all.
 # It is silent unless it ships or fails; that goes to $STATE/autoship.log and a banner.
 # Exit 0 unless a ship failed or was refused, so the machine's job audit sees that.
-AUTOSHIP_PATHS='^(docsync/(editor/(edit\.html|collab-client\.js|sw\.js)|(content|layout|blocks|okina|pagecopy|qr|stage|hub)\.py|__init__\.py)|docs/primer/icons/)'
+AUTOSHIP_PATHS='^(docsync/(editor/(edit\.html|parts/[^/]+\.(js|css)|collab-client\.js|sw\.js)|(content|layout|blocks|okina|pagecopy|qr|stage|hub)\.py|__init__\.py)|docs/primer/icons/)'
 
 cmd_autoship() {
   ship_by_default || return 0
