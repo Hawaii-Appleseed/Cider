@@ -115,8 +115,13 @@ function askPrompt(request, t = askTarget(), rep = askReport()) {
     const read = t.slot ? `read_report on \`${rep.id}\` (with \`find\`, or the slot key, to stay on this part)`
       : `read_report on \`${rep.id}\`` + (t.el ? ' with `measure: true` for the element’s box' : '');
     L.push(`How: use the Cider connector. Call ${read} first, and read its \`context\` before changing anything.`);
+    // suggest_edit reaches slots only; a text box, chart, shape or page takes
+    // a comment on its element id (the connector refuses a suggestion there).
     if (rep.role === 'viewer')
-      L.push('I can only view this report, so do not change it directly: propose the change with suggest_edit (or comment_report) for an editor to accept.');
+      L.push('I can only view this report, so do not change it directly. ' + (t.slot
+        ? `Propose the change with suggest_edit on \`${t.slot}\` for an editor to accept.`
+        : t.el ? `Propose it with comment_report (action start, on \`${t.el}\`), saying exactly what to change: suggest_edit reaches slot text only, not this.`
+        : 'Propose it with comment_report (action start, on the report as a whole), saying what to change on this page.'));
     else
       L.push('Then make the change: edit_report for the words, arrange_report for size, place, colour or chart and table changes. Give every edit a `note` saying why, and run check_report when you are done.');
     L.push('Change only this part unless I asked for more, and tell me what you changed.');
@@ -126,8 +131,28 @@ function askPrompt(request, t = askTarget(), rep = askReport()) {
   return L.join('\n');
 }
 
-/** claude.ai's new-chat address with the prompt pre-filled. */
-const askClaudeUrl = prompt => 'https://claude.ai/new?q=' + encodeURIComponent(prompt);
+/** Where the prompt goes. The Claude app's link is the documented one
+ *  (support.claude.com, "Open Claude Desktop with a link": claude://claude.ai/new?q=
+ *  fills the box and sends nothing, ~14,000 characters at most). claude.ai's own
+ *  `/new?q=` is not documented and has been reported to stop filling the box,
+ *  so the web route also puts the request on the clipboard. */
+const askClaudeUrl = (prompt, via = 'web') =>
+  (via === 'app' ? 'claude://claude.ai/new?q=' : 'https://claude.ai/new?q=') + encodeURIComponent(prompt);
+
+/** Opens one of those addresses while the click still counts as the person's.
+ *  A claude:// link goes through an anchor (a pop-up window would be left
+ *  blank); the web one in a new tab. Its own function so a spec can catch it. */
+function askOpen(url) {
+  if (url.startsWith('claude://')) {
+    const a = document.createElement('a'); a.href = url; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+  } else window.open(url, '_blank', 'noopener');
+}
+
+/** The route the person used last (app or web), so their own is first. */
+const ASK_VIA_KEY = 'cider-ask-claude-via';
+function askVia() { try { return localStorage.getItem(ASK_VIA_KEY) === 'web' ? 'web' : 'app'; } catch (e) { return 'app'; } }
+function askViaKeep(via) { try { localStorage.setItem(ASK_VIA_KEY, via); } catch (e) { /* file: URL */ } }
 
 async function askCopy(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) { swallowed('askCopy', e); return false; }
@@ -167,11 +192,19 @@ function askClaude(hint = {}) {
     const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'dsdlg-cancel'; cancel.textContent = 'Cancel';
     const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'ask-copy'; copy.textContent = 'Copy prompt';
     copy.title = 'For Claude Desktop or Claude Code: paste it there';
-    const go = document.createElement('button'); go.type = 'submit'; go.className = 'dsdlg-ok'; go.textContent = 'Open in Claude';
-    go.title = 'Opens claude.ai in a new tab with the request filled in (it is on your clipboard too)';
-    btns.append(cancel, copy, go); form.appendChild(btns);
+    const via = askVia();
+    const mk = (v) => {
+      const b = document.createElement('button'); b.type = v === via ? 'submit' : 'button';
+      b.className = 'ask-go' + (v === via ? ' dsdlg-ok' : ''); b.dataset.via = v;
+      b.textContent = v === 'app' ? 'Open in the Claude app' : 'Open claude.ai';
+      b.title = v === 'app' ? 'Opens a new chat in the Claude desktop app with the request filled in (it is on your clipboard too)'
+        : 'Opens claude.ai in a new tab; the request is on your clipboard to paste if the box there is empty';
+      return b;
+    };
+    const app = mk('app'), web = mk('web');
+    btns.append(cancel, copy, ...(via === 'app' ? [web, app] : [app, web])); form.appendChild(btns);
     dlg.appendChild(form);
-    const sync = () => { const on = !!box.value.trim(); copy.disabled = go.disabled = !on; };
+    const sync = () => { const on = !!box.value.trim(); copy.disabled = app.disabled = web.disabled = !on; };
     box.addEventListener('input', sync); sync();
     const prompt = () => { const p = askPrompt(box.value, t, rep); window.__dsLastAsk = p; return p; };
     cancel.addEventListener('click', () => done(null));
@@ -181,19 +214,24 @@ function askClaude(hint = {}) {
       tell(ok ? 'prompt copied — paste it into Claude Desktop or Claude Code' : 'could not reach the clipboard', { kind: ok ? undefined : 'error' });
       if (ok) done('copied');
     });
-    form.addEventListener('submit', async e => {
-      e.preventDefault();
+    const send = async v => {
       if (!box.value.trim()) return;
       const p = prompt();
       // Open first, while the click still counts as the person's: a pop-up
-      // opened after an await is blocked.
-      // (With noopener, window.open returns null either way, so a blocked
-      // pop-up cannot be told apart; the clipboard is the fallback.)
-      window.open(askClaudeUrl(p), '_blank', 'noopener');
+      // opened after an await is blocked. Neither route can tell us it worked
+      // (noopener returns null; a claude:// link with no app does nothing), so
+      // the clipboard always carries the request as well.
+      askOpen(askClaudeUrl(p, v));
+      askViaKeep(v);
       const copied = await askCopy(p);
-      tell('opened Claude in a new tab' + (copied ? ' — the request is on your clipboard too, if the box there is empty' : ''));
+      tell(v === 'app'
+        ? 'opening the Claude app' + (copied ? ' — the request is on your clipboard too. Nothing opened? Try Open claude.ai' : '')
+        : 'opened claude.ai in a new tab' + (copied ? ' — the request is on your clipboard too, if the box there is empty' : ''));
       done('opened');
-    });
+    };
+    app.addEventListener('click', e => { e.preventDefault(); send('app'); });
+    web.addEventListener('click', e => { e.preventDefault(); send('web'); });
+    form.addEventListener('submit', e => { e.preventDefault(); send(via); });
     setTimeout(() => box.focus(), 0);
   });
 }
