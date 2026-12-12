@@ -165,6 +165,15 @@ test.describe('Ask Claude', () => {
       await gotoEditor(page, u.search);
       await expect.poll(() => page.evaluate(() => [...selIds]), { message: `${c.kind} ${u.search}` })
         .toEqual([c.t.el || c.t.slot]);
+      // and it is in view: the person lands on it, not on the cover
+      await expect.poll(() => page.evaluate(id => {
+        const out = document.getElementById('out'), d = out.contentDocument;
+        const n = d.querySelector(`[data-el="${id}"], [data-shape="${id}"]`);
+        const r = n.getBoundingClientRect(), h = d.defaultView.innerHeight;
+        return r.bottom > 0 && r.top < h;
+      }, c.t.el || c.t.slot), { message: `${c.kind} in view`, timeout: 8000 }).toBe(true);
+      await settled(page);   // and still there once the editor has settled
+      expect(await page.evaluate(() => { const w = document.getElementById('out').contentWindow; return w.scrollY; })).toBeGreaterThan(0);
       // and the link is used once: a later render does not drag the selection back
       expect(await page.evaluate(() => [hubSlotLink, hubElLink])).toEqual([null, null]);
     }
