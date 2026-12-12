@@ -14722,6 +14722,7 @@ const palRows = () => {
     { id: 'shape-star', cat: 'Shape', name: 'Star', desc: 'Five points to start', icon: ART('<path d="M7.5 1.5l1.7 3.9 4.2.4-3.2 2.8 1 4.1-3.7-2.2-3.7 2.2 1-4.1-3.2-2.8 4.2-.4z"/>'), run: shp('[data-k="star"]') },
     { id: 'shape-qr', cat: 'Shape', name: 'QR code', desc: 'From a link, for printed pages', icon: { vb: '0 0 15 15', p: '<path class="fl" d="M2 2h4v4H2zM9 2h4v4H9zM2 9h4v4H2zM8 8h2v2H8zM11 11h2v2h-2zM10 9h1v1h-1z"/>' }, run: shp('[data-qr]') },
     { id: 'shape-pen', cat: 'Shape', name: 'Pen', desc: 'Click points, drag for curves', icon: { vb: '0 0 15 15', p: '<path d="M2 12C4 3 9 13 13 3"/><circle class="fl" cx="2" cy="12" r="1.2"/><circle class="fl" cx="13" cy="3" r="1.2"/>' }, run: shp('[data-pen]'), kw: 'draw path curve' },
+    { id: 'shape-svg', cat: 'Shape', name: 'SVG as shapes', desc: 'A logo or icon file, each part a path', icon: { vb: '0 0 15 15', p: '<path d="M7.5 9.5V2.5M5 5l2.5-2.5L10 5M2.5 10.5v2h10v-2"/>' }, run: () => startSvgImport(), kw: 'import logo vector illustrator file' },
     { id: 'shape-spacer', cat: 'Shape', name: 'Spacer', desc: 'Holds a gap, never printed', icon: { vb: '0 0 15 15', p: '<g style="fill:none;stroke:#7C4DFF;stroke-width:1.1"><rect x="1.5" y="4.5" width="12" height="6" stroke-dasharray="2 1.2"/><path d="M1.5 4.5l12 6M13.5 4.5l-12 6"/></g>' }, run: shp('[data-spacer]'), kw: 'gap' },
     { id: 'shape', cat: 'Shape', name: 'Shapes…', desc: 'Open the tray of every shape', icon: { p: '<rect x="1.2" y="3.4" width="8" height="8" rx="1.4"/><circle cx="10" cy="4.4" r="2.9"/>' }, run: () => $('shape').onclick() },
     // Icons
@@ -24224,6 +24225,211 @@ function _pilotApplyAddPath(o = {}) {
     sw: sw != null ? +sw : 0.03, z: z != null ? +z : nextZ(2, pid) },
     Object.entries({ fill, stroke, sw }).filter(([, v]) => v != null).map(([k]) => k)));
   return { id, page: pid };
+}
+// ---- an SVG file as editable shapes ---------------------------------------------
+// importSvg reads a logo or an icon's file and gives back pen paths: one per
+// drawn element, its transforms worked into the points, its holes as rings,
+// its fill, outline and opacity kept, the lot grouped. The file is laid out in
+// a sealed frame (no scripts, nothing fetched: scripts, pictures and embedded
+// pages are taken out first) only so the browser can say where each element
+// lands and what colour it wears — classes, <use>, nested groups and all.
+// Not carried: words (set them as text), pictures, gradients (their first
+// colour stands), clips and masks, dashes.
+const SVG_IMPORT_MAX = 300;
+let _svgParsed = null;      // { src, res } — the file read last, so validate and apply stay plain
+async function svgImportRead(o) {
+  const src = o && o.svg;
+  if (_svgParsed && _svgParsed.src === src) return _svgParsed.res;
+  if (typeof src !== 'string' || !/<svg[\s>]/i.test(src)) throw new Error('svg: the text of an SVG file, from <svg to </svg>');
+  if (src.length > 3e6) throw new Error('svg: larger than 3 MB — simplify it in a drawing tool first');
+  const doc = new DOMParser().parseFromString(src.slice(src.search(/<svg[\s>]/i)), 'image/svg+xml');
+  const root = doc.documentElement;
+  if (doc.querySelector('parsererror') || !root || root.localName !== 'svg') throw new Error('svg: this does not read as SVG');
+  const NS = 'http://www.w3.org/2000/svg';
+  const skipped = {};
+  const skip = (k, n = 1) => { skipped[k] = (skipped[k] || 0) + n; };
+  const LEFT = { image: 'pictures', foreignObject: 'embedded pages', text: 'text' };
+  root.querySelectorAll('script, foreignObject, image, iframe, audio, video, text, animate, animateTransform, animateMotion, set').forEach(n => {
+    if (LEFT[n.localName]) skip(LEFT[n.localName]);
+    n.remove();
+  });
+  root.querySelectorAll('*').forEach(n => [...n.attributes].forEach(a => { if (/^on/i.test(a.name)) n.removeAttribute(a.name); }));
+  // <use> becomes a copy of what it names, a few levels deep.
+  for (let pass = 0; pass < 4; pass++) {
+    const uses = [...root.querySelectorAll('use')];
+    if (!uses.length) break;
+    uses.forEach(u => {
+      const ref = u.getAttribute('href') || u.getAttribute('xlink:href') || '';
+      const t = ref.startsWith('#') ? [...root.querySelectorAll('[id]')].find(n => n.id === ref.slice(1)) : null;
+      const g = doc.createElementNS(NS, 'g');
+      [...u.attributes].forEach(a => { if (!['href', 'xlink:href', 'x', 'y', 'width', 'height', 'transform'].includes(a.name)) g.setAttribute(a.name, a.value); });
+      g.setAttribute('transform', `${u.getAttribute('transform') || ''} translate(${+u.getAttribute('x') || 0} ${+u.getAttribute('y') || 0})`.trim());
+      if (t && !t.contains(u)) {
+        const c = t.cloneNode(true);
+        c.removeAttribute('id');
+        if (c.localName === 'symbol') [...c.childNodes].forEach(k => g.appendChild(k)); else g.appendChild(c);
+      }
+      u.replaceWith(g);
+    });
+  }
+  root.querySelectorAll('use').forEach(u => u.remove());
+  const fr = document.createElement('iframe');
+  fr.setAttribute('sandbox', 'allow-same-origin');
+  fr.setAttribute('aria-hidden', 'true');
+  fr.style.cssText = 'position:fixed;left:-20000px;top:0;width:1600px;height:1600px;visibility:hidden;border:0';
+  document.body.appendChild(fr);
+  try {
+    const fd = fr.contentDocument, win = fr.contentWindow;
+    const svg = fd.body.appendChild(fd.importNode(root, true));
+    const vb = svg.viewBox && svg.viewBox.baseVal;
+    const W = vb && vb.width ? vb.width : parseFloat(svg.getAttribute('width')) || 300;
+    const H = vb && vb.height ? vb.height : parseFloat(svg.getAttribute('height')) || 150;
+    svg.setAttribute('width', W); svg.setAttribute('height', H);
+    svg.style.cssText = 'display:block;position:absolute;left:0;top:0;max-width:none;max-height:none';
+    const inv = svg.getScreenCTM().inverse();
+    const hex = c => {
+      const m = /rgba?\(([^)]+)\)/.exec(c || '');
+      if (!m) return null;
+      const v = m[1].split(/[\s,\/]+/).filter(Boolean).map(parseFloat);
+      const a = v.length > 3 ? v[3] : 1;
+      return a === 0 ? null : { hex: '#' + v.slice(0, 3).map(n => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0')).join('').toUpperCase(), a };
+    };
+    const paint = v => {
+      if (!v || v === 'none') return null;
+      const u = /url\(["']?#([^"')]+)/.exec(v);
+      if (!u) return hex(v);
+      // A gradient or pattern: its first colour stands.
+      let g = fd.getElementById(u[1]), stop = null;
+      for (let n = 0; g && n < 4 && !(stop = g.querySelector('stop')); n++) {
+        const h = g.getAttribute('href') || g.getAttribute('xlink:href') || '';
+        g = h.startsWith('#') ? fd.getElementById(h.slice(1)) : null;
+      }
+      skip('gradients (the first colour kept)');
+      return stop ? hex(win.getComputedStyle(stop).stopColor) : { hex: '#888888', a: 1 };
+    };
+    const L = v => v.baseVal.value;
+    const geomD = el => {
+      switch (el.localName) {
+        case 'path': return el.getAttribute('d') || '';
+        case 'line': return `M${L(el.x1)} ${L(el.y1)}L${L(el.x2)} ${L(el.y2)}`;
+        case 'polyline': case 'polygon': {
+          const n = (el.getAttribute('points') || '').trim().split(/[\s,]+/).map(Number);
+          if (n.length < 4 || n.some(v => !isFinite(v))) return '';
+          let d = '';
+          for (let i = 0; i + 1 < n.length; i += 2) d += `${i ? 'L' : 'M'}${n[i]} ${n[i + 1]}`;
+          return d + (el.localName === 'polygon' ? 'Z' : '');
+        }
+        case 'circle': case 'ellipse': {
+          const cx = L(el.cx), cy = L(el.cy), rx = el.localName === 'circle' ? L(el.r) : L(el.rx), ry = el.localName === 'circle' ? L(el.r) : L(el.ry);
+          return rx > 0 && ry > 0 ? `M${cx - rx} ${cy}A${rx} ${ry} 0 1 1 ${cx + rx} ${cy}A${rx} ${ry} 0 1 1 ${cx - rx} ${cy}Z` : '';
+        }
+        case 'rect': {
+          const x = L(el.x), y = L(el.y), w = L(el.width), h = L(el.height);
+          if (!(w > 0 && h > 0)) return '';
+          let rx = el.hasAttribute('rx') ? L(el.rx) : el.hasAttribute('ry') ? L(el.ry) : 0;
+          let ry = el.hasAttribute('ry') ? L(el.ry) : rx;
+          rx = Math.min(rx, w / 2); ry = Math.min(ry, h / 2);
+          if (!(rx > 0 && ry > 0)) return `M${x} ${y}H${x + w}V${y + h}H${x}Z`;
+          return `M${x + rx} ${y}H${x + w - rx}A${rx} ${ry} 0 0 1 ${x + w} ${y + ry}V${y + h - ry}A${rx} ${ry} 0 0 1 ${x + w - rx} ${y + h}`
+            + `H${x + rx}A${rx} ${ry} 0 0 1 ${x} ${y + h - ry}V${y + ry}A${rx} ${ry} 0 0 1 ${x + rx} ${y}Z`;
+        }
+      }
+      return '';
+    };
+    const shapes = [];
+    for (const el of svg.querySelectorAll('path, rect, circle, ellipse, line, polyline, polygon')) {
+      if (el.closest('defs, clipPath, mask, symbol, pattern, marker, linearGradient, radialGradient')) continue;
+      const cs = win.getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse') continue;
+      let outlines;
+      const gd = geomD(el);
+      if (!gd.trim()) continue;                       // an empty element draws nothing to lose
+      try { outlines = pathFromD(gd, true); } catch (e) { skip('paths that did not read'); continue; }
+      outlines = outlines.filter(c => c.points.length > 1);
+      if (!outlines.length) continue;
+      const m = inv.multiply(el.getScreenCTM());
+      const lin = v => [m.a * v[0] + m.c * v[1], m.b * v[0] + m.d * v[1]];
+      outlines = outlines.map(c => ({ closed: c.closed, points: c.points.map(q => ({
+        x: m.a * q.x + m.c * q.y + m.e, y: m.b * q.x + m.d * q.y + m.f,
+        ...(q.in ? { in: lin(q.in) } : {}), ...(q.out ? { out: lin(q.out) } : {}) })) }));
+      const fill = el.localName === 'line' ? null : paint(cs.fill);
+      const sw = parseFloat(cs.strokeWidth) || 0;
+      const stroke = sw > 0 ? paint(cs.stroke) : null;
+      if (!fill && !stroke) continue;
+      let op = 1;
+      for (let n = el; n && n !== fd.body; n = n.parentElement) op *= parseFloat(win.getComputedStyle(n).opacity || 1);
+      op *= fill ? fill.a * parseFloat(cs.fillOpacity || 1) : stroke.a * parseFloat(cs.strokeOpacity || 1);
+      const look = { fill: fill ? fill.hex : 'none', stroke: stroke ? stroke.hex : 'none',
+                     sw: stroke ? sw * Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) : 0, alpha: +Math.max(0.02, Math.min(1, op)).toFixed(2) };
+      // A filled element is one shape, its further outlines the holes; lines
+      // that are only stroked stay open, one shape for each run.
+      if (fill || outlines.every(c => c.closed)) {
+        const ok = outlines.filter(c => c.points.length > 2 || outlines.length === 1);
+        if (ok.length) shapes.push({ ...look, closed: !!fill || ok[0].closed, points: ok[0].points, rings: ok.slice(1).map(c => c.points) });
+      } else outlines.forEach(c => shapes.push({ ...look, closed: c.closed, points: c.points, rings: [] }));
+    }
+    const xs = [], ys = [];
+    shapes.forEach(sh => [sh.points, ...sh.rings].forEach(r => r.forEach(q => { xs.push(q.x); ys.push(q.y); })));
+    const x0 = Math.min(...xs), y0 = Math.min(...ys);
+    const res = { shapes, x0, y0, bw: Math.max(...xs) - x0, bh: Math.max(...ys) - y0, skipped };
+    _svgParsed = { src, res };
+    return res;
+  } finally { fr.remove(); }
+}
+function _importSvgValidate(o) {
+  const how = 'importSvg({svg: "<svg…>", page, x, y, w | h}) — the file\'s text; x, y the top-left and w (or h) the size on the page, in inches';
+  if (!o || typeof o !== 'object' || typeof o.svg !== 'string') return { ok: false, error: how };
+  const res = _svgParsed && _svgParsed.src === o.svg ? _svgParsed.res : null;
+  if (!res) return { ok: false, error: 'the SVG was not read — ' + how };
+  const bad = Object.keys(o).filter(k => !['svg', 'page', 'x', 'y', 'w', 'h'].includes(k));
+  if (bad.length) return { ok: false, error: `importSvg: unknown ${bad.join(', ')} — ${how}` };
+  for (const k of ['x', 'y', 'w', 'h'])
+    if (o[k] != null && !(typeof o[k] === 'number' && isFinite(o[k]) && (['x', 'y'].includes(k) || o[k] > 0)))
+      return { ok: false, error: `importSvg: ${k} is a number of inches${['x', 'y'].includes(k) ? '' : ' above 0'}` };
+  const left = Object.entries(res.skipped).map(([k, n]) => `${n} ${k}`).join(', ');
+  if (!res.shapes.length) return { ok: false, error: `nothing in this SVG draws as a shape${left ? ` (left out: ${left})` : ''}` };
+  if (res.shapes.length > SVG_IMPORT_MAX)
+    return { ok: false, error: `this SVG is ${res.shapes.length} shapes — more than the ${SVG_IMPORT_MAX} one import takes. Simplify it, or place it as a picture` };
+  if (!(res.bw > 0 || res.bh > 0)) return { ok: false, error: 'this SVG has no size' };
+  return { ok: true };
+}
+function _importSvgApply(o) {
+  const res = _svgParsed.res;
+  const pid = o.page != null ? _pilotPageId(o.page) : visiblePageId();
+  const bw = res.bw || 1, bh = res.bh || 1;
+  // Its own size at 96 units an inch, unless that will not fit the page.
+  let k = o.w != null ? o.w / bw : o.h != null ? o.h / bh
+    : Math.min(1 / 96, (PAGE_W_IN - 1) / bw, PAGE_H_IN ? (PAGE_H_IN - 1) / bh : Infinity);
+  const ax = o.x != null ? o.x : Math.max(0.25, (PAGE_W_IN - bw * k) / 2), ay = o.y != null ? o.y : 1;
+  const pt = q => ({ x: ax + (q.x - res.x0) * k, y: ay + (q.y - res.y0) * k,
+    ...(q.in ? { in: [q.in[0] * k, q.in[1] * k] } : {}), ...(q.out ? { out: [q.out[0] * k, q.out[1] * k] } : {}) });
+  const ids = res.shapes.map(sh => {
+    const id = freeShapeId('path');
+    layout.shapes.push({ id, page: pid, kind: 'path', ...pathFromInches(sh.points.map(pt), sh.closed, sh.rings.map(r => r.map(pt))),
+      fill: sh.fill, stroke: sh.stroke, sw: sh.stroke === 'none' ? 0.02 : +Math.max(0.004, sh.sw * k).toFixed(4),
+      ...(sh.alpha < 1 ? { alpha: sh.alpha } : {}), z: nextZ(2, pid) });
+    return id;
+  });
+  if (ids.length > 1) (layout.groups = layout.groups || []).push([...ids]);
+  const left = Object.entries(res.skipped).map(([what, n]) => `${n} ${what}`);
+  return { ids, shapes: ids.length, grouped: ids.length > 1, page: pid,
+           box: { x: +ax.toFixed(3), y: +ay.toFixed(3), w: +(bw * k).toFixed(3), h: +(bh * k).toFixed(3) },
+           ...(left.length ? { leftOut: left } : {}) };
+}
+/** Insert ▸ SVG as shapes: pick a file, and it lands on the page in view. */
+function startSvgImport() {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = '.svg,image/svg+xml';
+  inp.addEventListener('change', async () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    const r = await uiVerb('importSvg', { svg: await f.text() });
+    if (!r) return;
+    setSel($('out').contentDocument, r.ids);
+    tell(`${r.shapes} shape${r.shapes === 1 ? '' : 's'} from ${f.name}${r.grouped ? ', grouped' : ''}`
+      + `${r.leftOut ? ` — left out: ${r.leftOut.join(', ')}` : ''}. Double-click one to edit its points`);
+  });
+  inp.click();
 }
 // ---- outlines as points --------------------------------------------------------
 // What flatten and a turned Pathfinder part are made of: a shape's outline(s)
@@ -37149,6 +37355,8 @@ const PILOT_BATCH_VERBS = {
                                       if (layout.swatches && !Object.keys(layout.swatches).length) delete layout.swatches;
                                       return { swatch: n, hex: hx || null }; } },
   addPath: { validate: o => _addPathValidate(o), apply: o => _pilotApplyAddPath(o) },
+  // An SVG file as editable shapes: one pen path per drawn element, grouped.
+  importSvg: { ready: o => svgImportRead(o), validate: o => _importSvgValidate(o), apply: o => _importSvgApply(o) },
   setPath: { validate: (id, o) => _setPathValidate(id, o), apply: (id, o) => _setPathApply(id, o) },
   nudge: { validate: (ids, dx, dy) => _nudgeValidate(typeof ids === 'string' ? [ids] : ids, dx || 0, dy || 0),
            apply: (ids, dx, dy) => _nudgeApply(typeof ids === 'string' ? [ids] : ids, dx || 0, dy || 0) },
@@ -37829,7 +38037,7 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
       if (!spec) return { ok: false, error: `op ${i}: unsupported verb `
         + `'${op && op.verb}' — batch supports ${Object.keys(PILOT_BATCH_VERBS).join(', ')}` };
       // What a verb must fetch before it can even be checked (flatten's geometry).
-      if (spec.ready) try { await spec.ready(); } catch (e) { return { ok: false, error: `op ${i} (${op.verb}): ${e.message}` }; }
+      if (spec.ready) try { await spec.ready(...(Array.isArray(op.args) ? op.args : [op.args])); } catch (e) { return { ok: false, error: `op ${i} (${op.verb}): ${e.message}` }; }
       const args = Array.isArray(op.args) ? op.args : [op.args];
       const refs = args.filter(hasRef);
       if (refs.length) {
@@ -38062,6 +38270,13 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
   /** A compound (or a plain shape) as ONE pen path: its real outline, holes
    *  as further outlines, any turn worked into the points. Keeps its id. */
   async flatten(id) { return docsync.api.batch([{ verb: 'flatten', args: [id] }]); },
+  /** importSvg({svg, page, x, y, w | h}) — an SVG file's text as editable
+   *  shapes: one pen path per drawn element (transforms worked in, holes as
+   *  rings, fill, outline and opacity kept), grouped. x, y is the top-left
+   *  and w or h the size, in inches; without a size it lands at its own
+   *  (96 units an inch), shrunk to fit the page. Words, pictures and
+   *  gradients are not carried: the answer's leftOut says what was dropped. */
+  async importSvg(o) { return _pilotOne('importSvg', [o]); },
   async masterOverride(id, on) { return docsync.api.batch([{ verb: 'masterOverride', args: [id, on] }]); },
   /** Named swatches: defineSwatch(name, hex | gradient | null). Any colour may
    *  then be '@Name' or '@Name 40%'; redefining the swatch recolours them all.

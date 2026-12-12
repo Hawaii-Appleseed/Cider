@@ -1315,6 +1315,16 @@ Google Doc import exist, and were never listed here.
     path first), a shape holding a picture, a size under the legibility
     floor. Not done: typing on the path in place (the words are set in the
     dialog), and several lines.
+    **An SVG file as editable shapes (2026-12-11).** Insert ▸ SVG as shapes
+    (pilot `importSvg({svg, page, x, y, w | h})`): a logo or icon file
+    becomes pen paths, one per drawn element — transforms worked into the
+    points, further outlines as `rings`, fill, outline and opacity kept — as
+    one group, so every part recolours and every point edits. The file is
+    laid out in a sealed frame (scripts, pictures and embedded pages taken
+    out first) so classes, `<use>` and nested groups resolve as the browser
+    resolves them. Not carried, and said in the answer's `leftOut`: words,
+    pictures, gradients (the first colour stands), clips and masks. Up to
+    300 shapes an import.
 
 ### Not worth doing here, and why
 
