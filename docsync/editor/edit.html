@@ -5120,28 +5120,31 @@ function layerMenu(d, el, e) {
   // alone, so the group offer follows the current selection.
   if (!surface) {
     const inGroup = !!groupOf(id);
-    if (inGroup || (selIds.has(id) && selIds.size > 1)) {
-      {
-        const picked = (selIds.has(id) ? [...selIds] : [id]).filter(x => shapeOf(x));
-        // A closed shape and a wrapping object, both selected: the text follows the shape.
-        const pair = selIds.has(id) && selIds.size === 2 ? [...selIds] : [];
-        const guide = pair.find(x => shapeOf(x)), wraps = pair.find(x => !shapeOf(x) && storeOf(x) && storeOf(x).wrap);
-        if (guide && wraps) item('Wrap the text to this shape', async () => {
-          const r = await uiVerb('wrapToShape', wraps, guide);
-          if (r) tell('the text now follows the shape — delete the shape if it was only a guide');
+    // Symbols and wrap-to-a-shape: for one thing as much as for several.
+    {
+      const rowsBefore = m.children.length;
+      const picked = (selIds.has(id) ? [...selIds] : [id]).filter(x => symStore(x));
+      // A closed shape and a wrapping object, both selected: the text follows the shape.
+      const pair = selIds.has(id) && selIds.size === 2 ? [...selIds] : [];
+      const guide = pair.find(x => shapeOf(x)), wraps = pair.find(x => !shapeOf(x) && storeOf(x) && storeOf(x).wrap);
+      if (guide && wraps) item('Wrap the text to this shape', async () => {
+        const r = await uiVerb('wrapToShape', wraps, guide);
+        if (r) tell('the text now follows the shape — delete the shape if it was only a guide');
+      });
+      const mine = symbolOf(id);
+      if (mine) item(`Unlink from the symbol “${mine}”`, async () => { const r = await uiVerb('detachSymbol', id); if (r) tell(`unlinked — these shapes no longer follow “${mine}”`); });
+      else if (picked.length && picked.length === (selIds.has(id) ? selIds.size : 1) && !picked.some(symbolOf))
+        item('Make a symbol…', async () => {
+          const got = await dsForm('Make a symbol', [{ name: 'name', type: 'text', label: 'Name', value: '' }],
+            { okLabel: 'Make', validate: v => !SYM_NAME.test(asciiName(v.name)) ? 'letters, digits, spaces, - and _'
+              : (layout.symbols || {})[asciiName(v.name)] ? 'there is already a symbol by that name' : '' });
+          if (got == null) return;
+          const r = await uiVerb('defineSymbol', asciiName(got.name), picked);
+          if (r) tell(`“${r.symbol}” is a symbol — right-click the page ▸ Place a symbol to use it again; change one and they all change`);
         });
-        const mine = symbolOf(id);
-        if (mine) item(`Unlink from the symbol “${mine}”`, async () => { const r = await uiVerb('detachSymbol', id); if (r) tell(`unlinked — these shapes no longer follow “${mine}”`); });
-        else if (picked.length && picked.length === (selIds.has(id) ? selIds.size : 1) && !picked.some(symbolOf))
-          item('Make a symbol…', async () => {
-            const got = await dsForm('Make a symbol', [{ name: 'name', type: 'text', label: 'Name', value: '' }],
-              { okLabel: 'Make', validate: v => !SYM_NAME.test(asciiName(v.name)) ? 'letters, digits, spaces, - and _'
-                : (layout.symbols || {})[asciiName(v.name)] ? 'there is already a symbol by that name' : '' });
-            if (got == null) return;
-            const r = await uiVerb('defineSymbol', asciiName(got.name), picked);
-            if (r) tell(`“${r.symbol}” is a symbol — right-click the page ▸ Place a symbol to use it again; change one and they all change`);
-          });
-      }
+      if (m.children.length > rowsBefore && !(inGroup || (selIds.has(id) && selIds.size > 1))) { const sp = d.createElement('div'); sp.className = 'ds-menu-sep'; m.appendChild(sp); }
+    }
+    if (inGroup || (selIds.has(id) && selIds.size > 1)) {
       if (inGroup) item('Ungroup', () => ungroupSel(d));
       else item('Group', () => groupSel(d));
       // Several things: the same size as the one right-clicked, and even gaps.
@@ -13017,6 +13020,128 @@ function shapeBox(el, page) {
   return inchBox(el, page);
 }
 
+// ---- gradient handles on the canvas --------------------------------------
+// One selected shape or text box that wears a gradient shows it on the page:
+// a line from the first stop to the last, a round handle on its far end
+// that turns the angle (Shift: steps of 15°), and a dot for each stop that
+// slides along the line. The picture is repainted in place while a handle
+// moves (the shape's own <linearGradient>, a box's background); the release
+// is one undo step and one render. A radial gradient has no angle: its
+// stops sit on a radius from the centre.
+let gradDrag = null;
+const GRAD_INSET = 0.7;
+function gradHandleNode(d, id) {
+  return shapeOf(id) ? [...d.querySelectorAll('[data-shape]')].find(n => n.dataset.shape === id)
+                     : [...d.querySelectorAll('[data-el]')].find(n => n.dataset.el === id);
+}
+function gradHandleTarget() {
+  if (selIds.size !== 1 || pen) return null;
+  const id = [...selIds][0], st = storeOf(id);
+  if (!st || isLocked(id) || masterItemOf(id) || st.rot || st.skew || (st.kind && ['line', 'qr', 'chart'].includes(st.kind))) return null;
+  const g = fillTargets(id).get();
+  return gradientShape(g) && g.stops.every(q => HEX_RE.test(q.color)) ? { id, g } : null;
+}
+/** Where a gradient's line runs in a box, as the engine draws it: fractions
+ *  of the box, from the first stop to the last. */
+function gradLine(g) {
+  if (g.type === 'radial') return { a: [0.5, 0.5], b: [1, 0.5] };
+  const rad = (g.angle ?? 0) * Math.PI / 180, dx = Math.sin(rad), dy = -Math.cos(rad);
+  return { a: [0.5 - 0.5 * dx, 0.5 - 0.5 * dy], b: [0.5 + 0.5 * dx, 0.5 + 0.5 * dy] };
+}
+function gradHandlesPaint(d) {
+  if (!d || !d.body) return;
+  d.querySelectorAll('.ds-gradh').forEach(n => n.remove());
+  gradHandlesWire(d);
+  const t = gradDrag || gradHandleTarget();
+  if (!t) return;
+  const node = gradHandleNode(d, t.id);
+  if (!node) return;
+  const r = node.getBoundingClientRect(), w = d.defaultView;
+  if (r.width < 24 || r.height < 24) return;
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = d.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'ds-gradh');
+  svg.style.cssText = `left:${r.left + w.scrollX}px;top:${r.top + w.scrollY}px;width:${r.width}px;height:${r.height}px`;
+  // Drawn pulled in toward the middle, so no handle sits on the box's own resize handles.
+  const L = gradLine(t.g), P = f => [(0.5 + (f[0] - 0.5) * GRAD_INSET) * r.width, (0.5 + (f[1] - 0.5) * GRAD_INSET) * r.height];
+  const [ax, ay] = P(L.a), [bx, by] = P(L.b);
+  const mk = (tag, at) => { const n = d.createElementNS(NS, tag); Object.entries(at).forEach(([k, v]) => n.setAttribute(k, v)); svg.appendChild(n); return n; };
+  mk('line', { x1: ax, y1: ay, x2: bx, y2: by, stroke: '#fff', 'stroke-width': 4, 'stroke-linecap': 'round' });
+  mk('line', { x1: ax, y1: ay, x2: bx, y2: by, stroke: '#2F3E46', 'stroke-width': 1.5 });
+  if (t.g.type !== 'radial') mk('line', { x1: bx, y1: by, x2: bx + (bx - ax) * 0.22, y2: by + (by - ay) * 0.22, stroke: '#2F80ED', 'stroke-width': 1.5 });
+  if (t.g.type !== 'radial') {
+    const end = mk('circle', { cx: bx + (bx - ax) * 0.22, cy: by + (by - ay) * 0.22, r: 8, fill: '#fff', stroke: '#2F80ED', 'stroke-width': 2, 'data-gh': 'angle' });
+    const tip = d.createElementNS(NS, 'title'); tip.textContent = 'Drag to turn the gradient (Shift: steps of 15°)'; end.appendChild(tip);
+  }
+  t.g.stops.forEach((q, i) => {
+    const dot = mk('circle', { cx: ax + (bx - ax) * q.at, cy: ay + (by - ay) * q.at, r: 6, fill: q.color.slice(0, 7), stroke: '#fff', 'stroke-width': 2, 'data-gh': 'stop', 'data-i': i });
+    dot.style.filter = 'drop-shadow(0 0 1.5px rgba(0,0,0,.7))';
+    const tip = d.createElementNS(NS, 'title'); tip.textContent = 'Drag to move this colour along the gradient'; dot.appendChild(tip);
+  });
+  d.body.appendChild(svg);
+}
+/** The picture follows the handle without a render. */
+function gradLivePaint(d, id, g) {
+  const node = gradHandleNode(d, id);
+  if (!node) return;
+  if (!shapeOf(id)) { node.style.background = cssFill(g); return; }
+  const def = d.getElementById('ds-fill-' + id);
+  if (!def) return;
+  if (g.type !== 'radial') {
+    const L = gradLine(g);
+    def.setAttribute('x1', L.a[0]); def.setAttribute('y1', L.a[1]); def.setAttribute('x2', L.b[0]); def.setAttribute('y2', L.b[1]);
+  }
+  [...def.querySelectorAll('stop')].forEach((sn, i) => { if (g.stops[i]) sn.setAttribute('offset', (g.stops[i].at * 100).toFixed(1) + '%'); });
+}
+function gradHandlesWire(d) {
+  if (d.__dsGradWire) return;
+  d.__dsGradWire = true;
+  const W = d.defaultView;
+  // On the window, in capture: a press on a handle is the handle's, and must
+  // not also start a drag of the object under it.
+  W.addEventListener('pointerdown', e => {
+    const h = e.target && e.target.closest && e.target.closest('.ds-gradh [data-gh]');
+    if (!h || e.button !== 0) return;
+    const t = gradHandleTarget();
+    if (!t) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const g = clone(t.g);
+    gradDrag = { id: t.id, g, what: h.dataset.gh, i: +h.dataset.i || 0, step: beginChange(), moved: false };
+    fillTargets(t.id).set(g);
+  }, true);
+  W.addEventListener('pointermove', e => {
+    if (!gradDrag) return;
+    if (!(e.buttons & 1)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const node = gradHandleNode(d, gradDrag.id);
+    if (!node) return;
+    const r = node.getBoundingClientRect(), g = gradDrag.g;
+    const fx = 0.5 + ((e.clientX - r.left) / r.width - 0.5) / GRAD_INSET, fy = 0.5 + ((e.clientY - r.top) / r.height - 0.5) / GRAD_INSET;
+    if (gradDrag.what === 'angle') {
+      let a = Math.atan2(fx - 0.5, -(fy - 0.5)) * 180 / Math.PI;
+      a = e.shiftKey ? Math.round(a / 15) * 15 : Math.round(a);
+      g.angle = ((a % 360) + 360) % 360;
+    } else {
+      const L = gradLine(g), vx = L.b[0] - L.a[0], vy = L.b[1] - L.a[1];
+      const at = ((fx - L.a[0]) * vx + (fy - L.a[1]) * vy) / (vx * vx + vy * vy);
+      g.stops[gradDrag.i].at = +Math.max(0, Math.min(1, at)).toFixed(2);
+    }
+    gradDrag.moved = true;
+    gradLivePaint(d, gradDrag.id, g);
+    gradHandlesPaint(d);
+  }, true);
+  W.addEventListener('pointerup', async e => {
+    if (!gradDrag) return;
+    e.stopImmediatePropagation();
+    const drag = gradDrag; gradDrag = null;
+    // Stops stay in order: the engine draws them as they are listed.
+    drag.g.stops.sort((p, q) => p.at - q.at);
+    if (!drag.moved) { drag.step.cancel(); return; }
+    await drag.step.commit();
+    const g = drag.g;
+    tell(drag.what === 'angle' ? `gradient turned to ${g.angle}°` : 'gradient stop moved');
+  }, true);
+}
 function paintSel(d) {
   d.querySelectorAll('.ds-sel, .ds-grouped, .ds-key').forEach(el =>
     el.classList.remove('ds-sel', 'ds-grouped', 'ds-key'));
@@ -13073,6 +13198,7 @@ function paintSel(d) {
   arrangeBar(d);
   contextDodge(d);
   if (!$('layerspop').hidden) setTimeout(layersRender, 0);   // highlight tracks selection
+  gradHandlesPaint(d);
 }
 
 /** The contextual card floats over the top of the work area — over the
@@ -13991,12 +14117,14 @@ async function duplicateSel(d) {
       layout.shapes.push({ ...sh, id: nid,
         x: Math.min(sh.x + 0.2, PAGE_W_IN - Math.min(sh.w, PAGE_W_IN)),
         y: Math.min(sh.y + 0.2, PAGE_H_IN - Math.min(sh.h, PAGE_H_IN)) });
+      symCopied(id, nid);
       copies.push(nid);
     } else if (b) {
       const nid = freeBoxId();
       boxes().push({ ...standaloneCopy(b), id: nid,
         x: Math.min(b.x + 0.2, PAGE_W_IN - Math.min(b.w, PAGE_W_IN)),
         y: Math.min(b.y + 0.2, PAGE_H_IN - 0.4) });
+      symCopied(id, 'text.' + nid);
       copies.push('text.' + nid);
     } else if (t) {
       const nid = freeTableId();
@@ -14088,6 +14216,7 @@ async function pasteClip(d, inPlace = false) {
           x: Math.min(it.data.x + off, PAGE_W_IN - Math.min(it.data.w, PAGE_W_IN)),
           y: Math.min(it.data.y + off, PAGE_H_IN - Math.min(it.data.h, PAGE_H_IN)) }));
         idMap.set(it.data.id, nid);   // a toggle's target may be a shape too
+        symCopied(it.data.id, nid);
         copies.push(nid);
       } else {
         const nid = freeBoxId();
@@ -14095,6 +14224,7 @@ async function pasteClip(d, inPlace = false) {
           x: Math.min(it.data.x + off, PAGE_W_IN - Math.min(it.data.w, PAGE_W_IN)),
           y: Math.min(it.data.y + off, PAGE_H_IN - 0.4) }));
         idMap.set(it.data.id, nid);
+        symCopied('text.' + it.data.id, 'text.' + nid);
         copies.push('text.' + nid);
       }
     });
@@ -14136,10 +14266,12 @@ function stepRepeatIds(ids, count, dx, dy) {
       if (sh) {
         const nid = freeShapeId(sh.kind);
         layout.shapes.push({ ...clone(sh), id: nid, ...at(sh) });
+        symCopied(id, nid);
         made.push(nid);
       } else if (b) {
         const nid = freeBoxId();
         boxes().push({ ...standaloneCopy(b), id: nid, ...at(b) });
+        symCopied(id, 'text.' + nid);
         made.push('text.' + nid);
       } else if (t && !t.flow) {
         const nid = freeTableId();
@@ -14158,8 +14290,8 @@ function repeatCopy(id, how) {
   if (!src) return null;
   const put = how(src);
   const r3 = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, +(+v).toFixed(3)]));
-  if (sh) { const nid = freeShapeId(sh.kind); layout.shapes.push({ ...clone(sh), id: nid, ...r3(put) }); return nid; }
-  if (b) { const nid = freeBoxId(); boxes().push({ ...standaloneCopy(b), id: nid, ...r3(put) }); return 'text.' + nid; }
+  if (sh) { const nid = freeShapeId(sh.kind); layout.shapes.push({ ...clone(sh), id: nid, ...r3(put) }); symCopied(id, nid); return nid; }
+  if (b) { const nid = freeBoxId(); boxes().push({ ...standaloneCopy(b), id: nid, ...r3(put) }); symCopied(id, 'text.' + nid); return 'text.' + nid; }
   const nid = freeTableId();
   const { rot, ...at } = put;
   tables().push({ ...clone(t), id: nid, ...r3(at) });
@@ -22671,6 +22803,7 @@ function syncHistoryButtons() {
  *  history in between — another edit, an undo — means a new step. */
 let historySeq = 0;
 function pushHistory() {
+  symCopies = [];
   historySeq++;
   suggestCapture();
   const sn = snapshot();
@@ -24875,47 +25008,79 @@ function shapeBecomePath(sh, cs) {
 // symbolsSync() runs at the end of every change and carries an edit across.
 const SYM_TOL = 0.0015;
 const SYM_OWN = ['id', 'page', 'x', 'y', 'w', 'h'];
+/** A member's store: a shape, or a text box (a placed picture is one). */
+const symStore = id => shapeOf(id) || boxOf(id) || null;
 const symbolOf = id => Object.keys(layout.symbols || {}).find(n => (layout.symbols[n].uses || []).some(u => u.includes(id))) || null;
-function symBox(shs) {
-  const xs = shs.flatMap(o => [o.x, o.x + (+o.w || 0)]), ys = shs.flatMap(o => [o.y, o.y + (+o.h || 0)]);
+function symBox(sts) {
+  const xs = sts.flatMap(o => [o.x, o.x + (+o.w || 0)]), ys = sts.flatMap(o => [o.y, o.y + (+o.h || 0)]);
   const x = Math.min(...xs), y = Math.min(...ys);
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
-function symParts(shs) {
-  const b = symBox(shs), W = b.w || 1, H = b.h || 1, r = v => +v.toFixed(5);
-  return shs.map(o => {
+function symParts(sts) {
+  const b = symBox(sts), W = b.w || 1, H = b.h || 1, r = v => +v.toFixed(5);
+  return sts.map(o => {
     const props = {};
     Object.keys(o).filter(k => !SYM_OWN.includes(k)).sort().forEach(k => { props[k] = clone(o[k]); });
-    return { box: [r((o.x - b.x) / W), r((o.y - b.y) / H), r((+o.w || 0) / W), r((+o.h || 0) / H)], props };
+    // A text box is as tall as its words unless it was given a height.
+    const box = [r((o.x - b.x) / W), r((o.y - b.y) / H), r((+o.w || 0) / W), o.h == null ? null : r(+o.h / H)];
+    return { ...(o.kind == null ? { t: 'box' } : {}), box, props };
   });
 }
 const symSame = (a, b) => a.length === b.length && a.every((p, i) =>
-  p.box.every((v, k) => Math.abs(v - b[i].box[k]) <= SYM_TOL) && JSON.stringify(p.props) === JSON.stringify(b[i].props));
-function symWrite(shs, def) {
-  const b = symBox(shs), r = v => +v.toFixed(3);
-  shs.forEach((o, i) => {
-    const part = def[i];
+  p.box.every((v, k) => (v == null) === (b[i].box[k] == null) && (v == null || Math.abs(v - b[i].box[k]) <= SYM_TOL))
+  && JSON.stringify(p.props) === JSON.stringify(b[i].props));
+function symPut(o, part, b) {
+  const r = v => +v.toFixed(3);
+  Object.assign(o, clone(part.props));
+  o.x = r(b.x + part.box[0] * b.w); o.y = r(b.y + part.box[1] * b.h);
+  o.w = r(part.box[2] * b.w);
+  if (part.box[3] == null) delete o.h; else o.h = r(part.box[3] * b.h);
+}
+function symWrite(sts, def) {
+  const b = symBox(sts);
+  sts.forEach((o, i) => {
     Object.keys(o).filter(k => !SYM_OWN.includes(k)).forEach(k => delete o[k]);
-    Object.assign(o, clone(part.props));
-    o.x = r(b.x + part.box[0] * b.w); o.y = r(b.y + part.box[1] * b.h);
-    o.w = r(part.box[2] * b.w); o.h = r(part.box[3] * b.h);
+    symPut(o, def[i], b);
   });
+}
+/** Copies made in the change now ending, [source id, copy id] in the order
+ *  they were made: duplicate, paste, and the three repeats note theirs here,
+ *  so a copy of a whole instance is an instance too. */
+let symCopies = [];
+const symCopied = (src, nid) => { if (layout.symbols) symCopies.push([src, nid]); };
+function symAdopt() {
+  const log = symCopies; symCopies = [];
+  if (!log.length || !layout.symbols) return false;
+  const by = new Map();
+  log.forEach(([src, nid]) => { if (symStore(nid)) (by.get(src) || by.set(src, []).get(src)).push(nid); });
+  let any = false;
+  for (const sym of Object.values(layout.symbols)) for (const u of [...sym.uses]) {
+    const n = Math.min(...u.map(id => (by.get(id) || []).length));
+    for (let k = 0; k < n; k++) {
+      const ids = u.map(id => by.get(id)[k]);
+      if (ids.some(symbolOf) || new Set(ids.map(id => symStore(id).page)).size > 1) continue;
+      sym.uses.push(ids);
+      if (ids.length > 1) _symGroup(ids);
+      any = true;
+    }
+  }
+  return any;
 }
 /** Carry an edit made in one instance to the others. Runs after every
  *  change; true when it changed something (the page then needs a redraw). */
 function symbolsSync() {
   const all = layout.symbols;
-  if (!all) return false;
-  let changed = false;
+  if (!all) { symCopies = []; return false; }
+  let changed = symAdopt();
   for (const name of Object.keys(all)) {
     const sym = all[name];
     // An instance that lost a part (deleted, ungrouped away) is no longer one.
-    sym.uses = (sym.uses || []).filter(u => u.length === sym.def.length && u.every(id => shapeOf(id)));
-    const live = sym.uses.map(u => u.map(shapeOf));
-    const edited = live.find(shs => !symSame(symParts(shs), sym.def));
+    sym.uses = (sym.uses || []).filter(u => u.length === sym.def.length && u.every(symStore));
+    const live = sym.uses.map(u => u.map(symStore));
+    const edited = live.find(sts => !symSame(symParts(sts), sym.def));
     if (!edited) continue;
     sym.def = symParts(edited);
-    live.forEach(shs => { if (shs !== edited && !symSame(symParts(shs), sym.def)) symWrite(shs, sym.def); });
+    live.forEach(sts => { if (sts !== edited && !symSame(symParts(sts), sym.def)) symWrite(sts, sym.def); });
     changed = true;
   }
   return changed;
@@ -24928,10 +25093,12 @@ function _defineSymbolValidate(name, ids) {
   if ((layout.symbols || {})[name]) return { ok: false, error: `there is already a symbol '${name}' — placeSymbol('${name}', {page, x, y}) uses it` };
   const list = [].concat(ids);
   if (!list.length || list.length > 60) return { ok: false, error: `1 to 60 shapes — ${SYM_HOW}` };
-  const bad = list.find(id => !shapeOf(id));
-  if (bad) return { ok: false, error: `'${bad}' is not a shape — a symbol is made of shapes (flatten or importSvg make shapes of other art)` };
-  if (new Set(list).size !== list.length) return { ok: false, error: 'the same shape twice' };
-  if (new Set(list.map(id => shapeOf(id).page)).size > 1) return { ok: false, error: 'a symbol\'s shapes are on one page' };
+  const bad = list.find(id => !symStore(id));
+  if (bad) return { ok: false, error: `'${bad}' is not a shape, text box or placed picture — those are what a symbol is made of` };
+  if (new Set(list).size !== list.length) return { ok: false, error: 'the same thing twice' };
+  if (new Set(list.map(id => symStore(id).page)).size > 1) return { ok: false, error: 'a symbol\'s parts are on one page' };
+  const tied = list.find(id => symStore(id).anchor || symStore(id).thread);
+  if (tied) return { ok: false, error: `'${tied}' is anchored to a paragraph or threaded — a symbol's parts are free on the page` };
   const used = list.find(id => symbolOf(id));
   if (used) return { ok: false, error: `'${used}' is already part of the symbol '${symbolOf(used)}' — detachSymbol('${used}') first` };
   const fixed = list.find(id => isLocked(id) || masterItemOf(id));
@@ -24945,15 +25112,17 @@ function _defineSymbolApply(name, ids) {
     if (!Object.keys(layout.symbols).length) delete layout.symbols;
     return { symbol: name, removed: true, instances: n };
   }
-  // In stacking order, so an instance is always written back to front.
-  const list = [].concat(ids).sort((a, b) => layout.shapes.indexOf(shapeOf(a)) - layout.shapes.indexOf(shapeOf(b)));
-  (layout.symbols = layout.symbols || {})[name] = { def: symParts(list.map(shapeOf)), uses: [list] };
+  // In stacking order (shapes, then boxes), so an instance is always written back to front.
+  const rank = id => shapeOf(id) ? layout.shapes.indexOf(shapeOf(id)) : 1e6 + boxes().indexOf(boxOf(id));
+  const list = [].concat(ids).sort((a, b) => rank(a) - rank(b));
+  (layout.symbols = layout.symbols || {})[name] = { def: symParts(list.map(symStore)), uses: [list] };
   if (list.length > 1 && !(layout.groups || []).some(g => list.every(id => g.includes(id)))) _symGroup(list);
   return { symbol: name, parts: list.length, ids: list };
 }
 /** The pilot's own group step, kept inside the verb block's rules: a symbol's
  *  shapes leave any group they were in and become one. */
 function _symGroup(ids) {
+  if ((layout.groups || []).some(g => g.length === ids.length && ids.every(id => g.includes(id)))) return;
   layout.groups = (layout.groups || []).map(g => g.filter(m => !ids.includes(m))).filter(g => g.length > 1);
   layout.groups.push([...ids]);
 }
@@ -24970,13 +25139,20 @@ function _placeSymbolValidate(name, o) {
 function _placeSymbolApply(name, o) {
   const sym = layout.symbols[name];
   // Its size: the first instance's, scaled to w when one is given.
-  const ref = sym.uses.length ? symBox(sym.uses[0].map(shapeOf)) : sym.size;
+  const ref = sym.uses.length ? symBox(sym.uses[0].map(symStore)) : sym.size;
   const w = o.w || ref.w, h = ref.w ? ref.h * (w / ref.w) : ref.h;
+  const at = { x: o.x, y: o.y, w, h };
   const ids = sym.def.map(part => {
-    const id = freeShapeId(part.props.kind || 'shape');
-    layout.shapes.push({ id, page: o.page, x: +(o.x + part.box[0] * w).toFixed(3), y: +(o.y + part.box[1] * h).toFixed(3),
-                         w: +(part.box[2] * w).toFixed(3), h: +(part.box[3] * h).toFixed(3), ...clone(part.props) });
-    return id;
+    if (part.t === 'box') {
+      const st = { id: freeBoxId(), page: o.page };
+      symPut(st, part, at);
+      boxes().push(st);
+      return 'text.' + st.id;
+    }
+    const st = { id: freeShapeId(part.props.kind || 'shape'), page: o.page };
+    symPut(st, part, at);
+    layout.shapes.push(st);
+    return st.id;
   });
   sym.uses.push(ids);
   if (ids.length > 1) _symGroup(ids);
@@ -24988,7 +25164,7 @@ function _detachSymbolValidate(id) {
 function _detachSymbolApply(id) {
   const name = symbolOf(id), sym = layout.symbols[name];
   // The last instance leaves its size behind, so the symbol can still be placed.
-  if (sym.uses.length === 1) { const b = symBox(sym.uses[0].map(shapeOf)); sym.size = { w: +b.w.toFixed(3), h: +b.h.toFixed(3) }; }
+  if (sym.uses.length === 1) { const b = symBox(sym.uses[0].map(symStore)); sym.size = { w: +b.w.toFixed(3), h: +b.h.toFixed(3) }; }
   sym.uses = sym.uses.filter(u => !u.includes(id));
   return { id, symbol: name, instances: sym.uses.length };
 }
@@ -25203,8 +25379,14 @@ function _outlineStrokeApply(id, o = {}) {
   try {
     let acc = null;
     src.forEach((c, i) => {
-      const band = PO.offsetStroke(_paperOf([{ ...c, closed: sh.kind === 'path' && (i > 0 || sh.closed !== false) }]), half * K,
-        { cap: (o && o.cap) || 'butt', join: (o && o.join) || 'miter', insert: false });
+      const closed = sh.kind === 'path' && (i > 0 || sh.closed !== false);
+      // Flat ends from the add-on always; a round cap is a circle on each end,
+      // united in here (the add-on's own round cap bulges inward on a path
+      // that runs anticlockwise, which left a notch instead of a cap).
+      let band = PO.offsetStroke(_paperOf([{ ...c, closed }]), half * K, { cap: 'butt', join: (o && o.join) || 'miter', insert: false });
+      if (!closed && o && o.cap === 'round') [c.points[0], c.points[c.points.length - 1]].forEach(q => {
+        band = band.unite(new P.Path.Circle({ center: [q.x * K, q.y * K], radius: half * K, insert: false }), { insert: false });
+      });
       acc = acc ? acc.unite(band, { insert: false }) : band;
     });
     cs = _paperOutlines(acc).map(c => ({ ...c, closed: true }));
@@ -30762,6 +30944,9 @@ stroke-width="2" stroke-linecap="round"/></svg>') 10 10, grab; }
              border:1px solid #D8E0DA !important; border-radius:4px; padding:4px 0 !important;
              font:11px system-ui; }
     .ds-modebtn.on { background:#2F3E46 !important; color:#fff !important; border-color:#2F3E46 !important; }
+    .ds-gradh { position:absolute; overflow:visible; pointer-events:none; z-index:99990; }
+    .ds-gradh [data-gh] { pointer-events:all; cursor:grab; }
+    @media print { .ds-gradh { display:none !important; } }
     .ds-gradprev { height:26px; margin:2px 8px 7px; border-radius:5px;
              border:1px solid rgba(0,0,0,.18); }
     .ds-stoprow { display:flex; align-items:center; gap:6px; padding:2px 8px; }
@@ -38403,7 +38588,7 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
                           // Further outlines (holes, islands): setPath's set reaches one with ring: 1…
                           ...(sh.rings ? { rings: pathRingsInches(sh).map(r => r.slice(0, 60)) } : {}) } } : {}),
           ...(sh && sh.textPath ? { textPath: clone(sh.textPath) } : {}),
-          ...(sh && layout.symbols && symbolOf(id) ? { symbol: symbolOf(id) } : {}),
+          ...(layout.symbols && symbolOf(id) ? { symbol: symbolOf(id) } : {}),
           ..._pilotLook(id, el, storeOf(id)),
         });
       });
@@ -38807,6 +38992,7 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
       if (verb === 'defineStyle')
         return a0 && a0.from && pendingStyles.has(a0.scope + ':' + a0.from);
       if (verb === 'dropStyle') return pendingStyles.has(a0 + ':' + a1);
+      if (verb === 'placeSymbol') return typeof a0 === 'string' && pendingStyles.has('symbol:' + a0);
       if (verb === 'cellStyle') return typeof args[2] === 'string' && pendingStyles.has('cell:' + args[2]);
       return false;
     };
@@ -38836,6 +39022,8 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
       }
       if (op.verb === 'defineStyle' && args[0] && args[0].scope && args[0].name)
         pendingStyles.add(args[0].scope + ':' + String(args[0].name).trim());
+      if (op.verb === 'defineSymbol' && typeof args[0] === 'string' && args[1] != null)
+        pendingStyles.add('symbol:' + args[0]);
       if (op.verb === 'defineCellStyle' && typeof args[0] === 'string' && args[1] != null)
         pendingStyles.add('cell:' + args[0]);
       if (op.as) defined.add(String(op.as));

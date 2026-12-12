@@ -119,6 +119,15 @@ test.describe('simplify, offset, outline stroke', () => {
     const band = await shape(page, f.id), body = await shape(page, filled);
     expect([band.fill, band.rings.length, body.fill, body.stroke]).toEqual(['#354F52', 1, '#84A98C', 'none']);
     expect(band.w).toBeCloseTo(1.1, 2);
+    // Round caps reach half the width past each end, whichever way the line runs.
+    for (const d of ['M0 50 C 40 0 80 100 120 50', 'M120 50 C 80 100 40 0 0 50']) {
+      const w = await addPath(page, d, { stroke: '#354F52', sw: 0.2, fill: 'none', x: 4, y: 6, w: 1.25 });
+      const c = await api(page, `outlineStroke(${J(w)}, { cap: 'round' })`);
+      expect(c.ok, c.error).toBe(true);
+      expect(c.box.x).toBeCloseTo(3.9, 1);
+      expect(c.box.w).toBeCloseTo(1.45, 1);
+      await page.evaluate(i => docsync.api.remove(i), w);
+    }
     const bare = await addPath(page, 'M0 0h96v96H0z', { fill: '#84A98C', y: 5 });
     expect((await api(page, `outlineStroke(${J(bare)})`)).error).toMatch(/no stroke/);
   });

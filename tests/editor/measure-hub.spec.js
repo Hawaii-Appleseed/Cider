@@ -118,6 +118,20 @@ test.beforeAll(async () => {
   token = await sign(SECRET, 't', { sub: ME, cid: 'measure-spec', exp: Math.floor(Date.now() / 1000) + 3600 });
 });
 
+// What the local hub said, when a test fails: a dropped connection is the
+// hub's doing (a reload, a crash), and only its own log says which.
+test.afterEach(async ({}, info) => {
+  if (info.status === info.expectedStatus || !pages || !pages.log) return;
+  console.log(`\n--- wrangler pages dev, last lines ---\n${pages.log.join('').split('\n').slice(-60).join('\n')}\n---`);
+  // Its screen says only "[ERROR]"; the reason is in the files it names.
+  const seen = new Set();
+  for (const m of [pages.log.join(''), relay && relay.log ? relay.log.join('') : ''].join('\n').matchAll(/Logs were written to "([^"]+)"/g)) {
+    if (seen.has(m[1])) continue;
+    seen.add(m[1]);
+    try { console.log(`\n--- ${m[1]}, last lines ---\n${fs.readFileSync(m[1], 'utf8').split('\n').slice(-120).join('\n').slice(-9000)}\n---`); } catch (e) { console.log(`(could not read ${m[1]}: ${e.message})`); }
+  }
+});
+
 test.afterAll(async () => {
   if (measurer) await new Promise(res => measurer.close(res));
   if (pages) await pages.stop();
