@@ -1349,6 +1349,29 @@ Google Doc import exist, and were never listed here.
     all, each copy turned about the centre and turned itself) and
     `repeatGrid(ids, cols, rows, dx, dy)`, beside Step and repeat in the
     right-click menu.
+    **Pattern fills, wrap to an outline, linked symbols (2026-12-11).**
+    *Pattern fills*: a fill may be `{type: "pattern", pattern: stripes |
+    grid | dots | checks, color, bg?, size?, weight?, angle?}` beside a hex
+    and a gradient; `size` is the tile in inches, so a pattern prints at
+    the size it was set. The same three helpers draw it (`fill_css` as CSS
+    gradients for a box, `fill_svg_paint` as an SVG `<pattern>` for a
+    shape, `fill_repr` for the contrast test). Fill ▸ Pattern in the
+    right-click menu; pilot `recolor(id, {type: "pattern", …})`. A swatch
+    cannot be a pattern. *Wrap to a drawn outline*: `wrapShape: "path"`
+    with `wrapPath`, the outline as fractions of the wrapping object's box
+    (CSS `shape-outside: polygon()`, its own small script `WRAPPOLY_JS`).
+    Pilot `wrapToShape(id, shapeId, {remove}?)` reads a closed shape drawn
+    over the object; with both selected, right-click ▸ Wrap the text to
+    this shape. *Linked symbols*: `layout.symbols = {name: {def, uses}}`,
+    editor-only like groups (the engine draws the instances as the plain
+    shapes they are). An edit to one instance's look or inner arrangement
+    is carried to the others at the end of every change (`symbolsSync`);
+    where an instance is and how big are its own. Pilot `defineSymbol(name,
+    ids | null)`, `placeSymbol(name, {page, x, y, w?})`,
+    `detachSymbol(id)`; right-click ▸ Make a symbol…, and the page's
+    right-click ▸ Place the symbol here. Not done: a symbol holding text
+    boxes or pictures (shapes only), and copies made by duplicate or step
+    and repeat are plain shapes, not instances.
 
 ### Not worth doing here, and why
 

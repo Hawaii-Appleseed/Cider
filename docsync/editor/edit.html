@@ -4280,12 +4280,26 @@ function swatchUnlink(name) {
 function cssFill(v) {
   if (typeof v === 'string' && v.startsWith('@')) v = swatchHex(v);
   if (!v || typeof v === 'string') return v || 'transparent';
+  if (v.type === 'pattern') return cssPattern(v);
   const stops = v.stops.map(s => `${s.color} ${(+s.at * 100).toFixed(1)}%`).join(', ');
   return v.type === 'radial'
     ? `radial-gradient(circle, ${stops})`
     : `linear-gradient(${v.angle ?? 0}deg, ${stops})`;
 }
 
+/** layout._pattern_css's twin, for previews: a pattern fill as a CSS background. */
+const PATTERN_KINDS = ['stripes', 'grid', 'dots', 'checks'];
+function cssPattern(v) {
+  const g = n => +(+n).toFixed(4), kind = v.pattern, col = v.color, back = v.bg || 'transparent';
+  const size = +v.size || 0.12, wt = +v.weight || (kind === 'dots' ? 0.5 : 0.3);
+  const ang = v.angle != null ? +v.angle : (kind === 'stripes' ? 45 : 0);
+  const bar = (a, rest) => `repeating-linear-gradient(${g(a)}deg, ${col} 0 ${g(size * wt)}in, ${rest} ${g(size * wt)}in ${g(size)}in)`;
+  if (kind === 'stripes') return bar(ang + 90, back);
+  if (kind === 'grid') return `${bar(ang + 90, 'transparent')}, ${bar(ang + 180, 'transparent')}, ${back}`;
+  if (kind === 'dots') return `radial-gradient(circle, ${col} ${g(size * wt / 2)}in, transparent calc(${g(size * wt / 2)}in + .5px)) 0 0 / ${g(size)}in ${g(size)}in, ${back}`;
+  return `conic-gradient(${col} 25%, ${back} 0 50%, ${col} 0 75%, ${back} 0) 0 0 / ${g(size)}in ${g(size)}in`;
+}
+const patternShape = v => !!v && typeof v === 'object' && v.type === 'pattern';
 // The colour surface in the right-click menu. A fill is a solid hex OR a
 // gradient; a Solid / Linear / Radial switch chooses. Solid is the original
 // one-click flow. A gradient is edited in place against a live preview and only
@@ -4310,25 +4324,30 @@ function fillRow(d, m, id) {
 
   const commit = async v => { await changeDoc(() => { t.set(v); closeMenu(d); }); };
 
+  const firstColour = () => patternShape(val) ? val.color
+    : (val && typeof val === 'object') ? val.stops[0].color
+    : (typeof val === 'string' && val && !val.startsWith('@')) ? val : '';
   function toGrad(type) {
-    if (val && typeof val === 'object') return { ...val, type };
-    const seed = (typeof val === 'string' && val) ? val.slice(0, 7) : '#E8EDE6';
+    if (val && typeof val === 'object' && !patternShape(val)) return { ...val, type };
+    const seed = firstColour().slice(0, 7) || '#E8EDE6';
     return { type, angle: 90, stops: [{ color: seed, at: 0 }, { color: '#FFFFFF', at: 1 }] };
   }
   function setMode(mk) {
     if (mk === mode) return;
     if (mk === 'solid') {                       // take the first stop, commit
-      const c = (val && typeof val === 'object') ? val.stops[0].color
+      const c = (val && typeof val === 'object') ? firstColour()
               : (typeof val === 'string' && val) ? val : '#6B9E78';
       return commit(c);
     }
-    val = toGrad(mk); mode = mk; redraw();
+    val = mk === 'pattern' ? { type: 'pattern', pattern: 'stripes', color: firstColour().slice(0, 7) || '#52796F', bg: '#FFFFFF', size: 0.12, weight: 0.3, angle: 45 }
+                           : toGrad(mk);
+    mode = mk; redraw();
   }
   function drawModes() {
     modesWrap.innerHTML = '';
     if (isLine) return;
     modesWrap.className = 'ds-fillmodes';
-    [['solid', 'Solid'], ['linear', 'Linear'], ['radial', 'Radial']].forEach(([mk, lbl]) => {
+    [['solid', 'Solid'], ['linear', 'Linear'], ['radial', 'Radial'], ['pattern', 'Pattern']].forEach(([mk, lbl]) => {
       const b = d.createElement('button');
       b.textContent = lbl;
       b.className = 'ds-modebtn' + (mk === mode ? ' on' : '');
@@ -4336,7 +4355,65 @@ function fillRow(d, m, id) {
       modesWrap.appendChild(b);
     });
   }
-  function redraw() { drawModes(); body.innerHTML = ''; mode === 'solid' ? solidBody() : gradBody(); }
+  function redraw() { drawModes(); body.innerHTML = ''; mode === 'solid' ? solidBody() : mode === 'pattern' ? patBody() : gradBody(); }
+
+  // A pattern: which tile, its two colours, how big and how heavy. Edited
+  // against the preview, committed on Apply, as a gradient is.
+  function patBody() {
+    const g = val;
+    const prev = d.createElement('div');
+    prev.className = 'ds-gradprev';
+    const paintPrev = () => { prev.style.background = cssPattern(g); };
+    body.appendChild(prev); paintPrev();
+    const kinds = d.createElement('div'); kinds.className = 'ds-fillmodes';
+    const drawKinds = () => {
+      kinds.innerHTML = '';
+      PATTERN_KINDS.forEach(k => {
+        const b = d.createElement('button');
+        b.textContent = k[0].toUpperCase() + k.slice(1);
+        b.className = 'ds-modebtn' + (g.pattern === k ? ' on' : '');
+        b.addEventListener('click', () => {
+          g.pattern = k; g.weight = k === 'dots' ? 0.5 : 0.3; g.angle = k === 'stripes' ? 45 : 0;
+          drawKinds(); paintPrev(); drawSliders();
+        });
+        kinds.appendChild(b);
+      });
+    };
+    body.appendChild(kinds); drawKinds();
+    const cols = d.createElement('div'); cols.className = 'ds-stoprow';
+    const colour = (key, title) => {
+      const c = d.createElement('input');
+      c.type = 'color'; c.value = (g[key] || '#FFFFFF').slice(0, 7); c.title = title;
+      c.addEventListener('input', () => { g[key] = c.value.toUpperCase(); paintPrev(); });
+      return c;
+    };
+    const clear = d.createElement('button');
+    clear.textContent = 'no background'; clear.title = 'the page shows between the marks';
+    clear.addEventListener('click', () => { delete g.bg; paintPrev(); });
+    cols.append(colour('color', 'the marks'), colour('bg', 'between the marks'), clear);
+    body.appendChild(cols);
+    const sliders = d.createElement('div');
+    body.appendChild(sliders);
+    const slider = (label, key, min, max, step) => {
+      const rw = d.createElement('label');
+      rw.className = 'ds-menu-slider'; rw.textContent = label;
+      const inp = d.createElement('input');
+      inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = g[key];
+      inp.addEventListener('input', () => { g[key] = +inp.value; paintPrev(); });
+      rw.appendChild(inp); sliders.appendChild(rw);
+    };
+    function drawSliders() {
+      sliders.innerHTML = '';
+      slider('size', 'size', 0.04, 0.6, 0.01);
+      if (g.pattern !== 'checks') slider('weight', 'weight', 0.05, 0.9, 0.05);
+      if (g.pattern === 'stripes' || g.pattern === 'grid') slider('angle', 'angle', 0, 180, 5);
+    }
+    drawSliders();
+    const apply = d.createElement('button');
+    apply.className = 'ds-apply'; apply.textContent = 'Apply pattern';
+    apply.addEventListener('click', () => commit(g));
+    body.appendChild(apply);
+  }
 
   function solidBody() {
     const current = (typeof val === 'string' && !val.startsWith('@') ? val : '').toUpperCase();
@@ -4660,6 +4737,12 @@ function pageMenu(d, pg, e) {
     tell(`page ${pageLabel(pid)} copied — ${n} item${n === 1 ? '' : 's'}`);
   });
   item('Copy page as picture', () => copyAsPicture(d, pg, null, `page ${pageLabel(pid)}`));
+  // A symbol goes down where the menu was opened.
+  Object.keys(layout.symbols || {}).slice(0, 12).forEach(name => item(`Place the symbol “${name}” here`, async () => {
+    const pr = pg.getBoundingClientRect(), px = pr.width / PAGE_W_IN;
+    const r = await uiVerb('placeSymbol', name, { page: pageNumOf(d, pg), x: +((e.clientX - pr.left) / px).toFixed(2), y: +((e.clientY - pr.top) / px).toFixed(2) });
+    if (r) { setSel($('out').contentDocument, r.ids); tell(`“${name}” placed — ${r.instances} in the report; change one and they all change`); }
+  }));
   item('Copy page style', () => {
     pageStyleClip = { fill: (layout.fill || {})[pageFillId(pid)] };
     tell('page style copied — paste it onto another page');
@@ -5038,6 +5121,27 @@ function layerMenu(d, el, e) {
   if (!surface) {
     const inGroup = !!groupOf(id);
     if (inGroup || (selIds.has(id) && selIds.size > 1)) {
+      {
+        const picked = (selIds.has(id) ? [...selIds] : [id]).filter(x => shapeOf(x));
+        // A closed shape and a wrapping object, both selected: the text follows the shape.
+        const pair = selIds.has(id) && selIds.size === 2 ? [...selIds] : [];
+        const guide = pair.find(x => shapeOf(x)), wraps = pair.find(x => !shapeOf(x) && storeOf(x) && storeOf(x).wrap);
+        if (guide && wraps) item('Wrap the text to this shape', async () => {
+          const r = await uiVerb('wrapToShape', wraps, guide);
+          if (r) tell('the text now follows the shape — delete the shape if it was only a guide');
+        });
+        const mine = symbolOf(id);
+        if (mine) item(`Unlink from the symbol “${mine}”`, async () => { const r = await uiVerb('detachSymbol', id); if (r) tell(`unlinked — these shapes no longer follow “${mine}”`); });
+        else if (picked.length && picked.length === (selIds.has(id) ? selIds.size : 1) && !picked.some(symbolOf))
+          item('Make a symbol…', async () => {
+            const got = await dsForm('Make a symbol', [{ name: 'name', type: 'text', label: 'Name', value: '' }],
+              { okLabel: 'Make', validate: v => !SYM_NAME.test(asciiName(v.name)) ? 'letters, digits, spaces, - and _'
+                : (layout.symbols || {})[asciiName(v.name)] ? 'there is already a symbol by that name' : '' });
+            if (got == null) return;
+            const r = await uiVerb('defineSymbol', asciiName(got.name), picked);
+            if (r) tell(`“${r.symbol}” is a symbol — right-click the page ▸ Place a symbol to use it again; change one and they all change`);
+          });
+      }
       if (inGroup) item('Ungroup', () => ungroupSel(d));
       else item('Group', () => groupSel(d));
       // Several things: the same size as the one right-clicked, and even gaps.
@@ -11479,6 +11583,14 @@ function applyAuto(d) {
 // layout.WRAPSHAPE_JS — contour wrap, its own runtime (see layout.py).
 let WRAPSHAPE_SRC = null;
 function applyWrapShape(d) {
+  if (d && d.querySelector('[data-wrap-poly]')) {
+    // A drawn outline (layout.WRAPPOLY_JS): the same few lines, run here.
+    d.querySelectorAll('[data-wrap-poly]').forEach(el => {
+      el.style.shapeOutside = `polygon(${el.getAttribute('data-wrap-poly')})`;
+      el.style.shapeMargin = (el.getAttribute('data-wrap-pad') || '0.12') + 'in';
+      el.style.margin = '0';
+    });
+  }
   if (!d || !d.querySelector('[data-wrap-shape]')) return;
   const w = (d.defaultView || window);
   if (!w.__dsWrapShape) {
@@ -11949,10 +12061,58 @@ async function wrapShapeSet(id, shape) {
     return { ok: false, error: `wrap shape '${shape}' — box, contour or ellipse` };
   await changeDoc(() => {
     if (shape && shape !== 'box') st.wrapShape = shape; else delete st.wrapShape;
+    delete st.wrapPath;                      // a drawn outline goes with any other choice
   });
   paintSel($('out').contentDocument);
   wrapRowsPaint();
   return { ok: true, id, wrapShape: st.wrapShape || 'box' };
+}
+// wrapToShape(id, shapeId, {remove}?): the lines beside a wrapping object
+// follow an outline somebody DREW over it — a pen path round the subject of
+// a photo, a star, a blob — instead of its rectangle. The outline is read
+// where it lies on the page now and kept as fractions of the object's box,
+// so it moves and resizes with the object; the shape itself was a guide and
+// may be removed in the same step.
+const WRAPTO_HOW = 'wrapToShape(id, shapeId, {remove: true}?) — id: an object that wraps (wrap(id, side) first); shapeId: a closed shape drawn over it on the same page, whose outline the text then follows; remove: true takes the shape away afterwards';
+function _wrapToNode(id) {
+  const d = $('out').contentDocument;
+  return [...d.querySelectorAll('[data-el]')].find(n => n.dataset.el === id) || null;
+}
+function _wrapToShapeValidate(id, sid, o) {
+  const st = storeOf(id);
+  if (!st || shapeOf(id)) return { ok: false, error: `'${id}' is not a text box, picture or designed element — ${WRAPTO_HOW}` };
+  if (!st.wrap) return { ok: false, error: `'${id}' does not wrap — wrap(id, 'left' | 'right') first` };
+  const sh = shapeOf(sid);
+  if (!sh || !PART_KINDS.includes(sh.kind) || (sh.kind === 'path' && sh.closed === false))
+    return { ok: false, error: `'${sid}' is not a closed shape — ${WRAPTO_HOW}` };
+  if (o != null && (typeof o !== 'object' || Object.keys(o).some(k => k !== 'remove'))) return { ok: false, error: WRAPTO_HOW };
+  const node = _wrapToNode(id);
+  if (!node || !node.closest('section.page')) return { ok: false, error: `'${id}' is not on the page to measure` };
+  if (o && o.remove && (isLocked(sid) || masterItemOf(sid))) return { ok: false, error: `'${sid}' is locked or on a shared layout — it cannot be removed here` };
+  return { ok: true };
+}
+function _wrapToShapeApply(id, sid, o) {
+  const st = storeOf(id), sh = shapeOf(sid), node = _wrapToNode(id);
+  const pg = node.closest('section.page'), pr = pg.getBoundingClientRect(), nr = node.getBoundingClientRect();
+  const ppi = pr.width / PAGE_W_IN;
+  const out = outlinesTurn(shapeOutlines(sh), sh)[0];
+  const box = pathFromInches(out.points, true);
+  const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  el.setAttribute('d', pathD(box.points, true, box.x, box.y, box.w, box.h));
+  const len = el.getTotalLength(), n = Math.max(12, Math.min(96, Math.round(len * 12)));
+  const fr = v => +Math.max(0, Math.min(1, v)).toFixed(4);
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const q = el.getPointAtLength(len * i / n);
+    pts.push([fr((pr.left + q.x * ppi - nr.left) / nr.width), fr((pr.top + q.y * ppi - nr.top) / nr.height)]);
+  }
+  const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+  if (Math.max(...xs) - Math.min(...xs) < 0.05 || Math.max(...ys) - Math.min(...ys) < 0.05)
+    throw new Error(`'${sid}' does not lie over '${id}' — draw or move the shape onto the object first`);
+  st.wrapShape = 'path';
+  st.wrapPath = pts;
+  if (o && o.remove) layout.shapes.splice(layout.shapes.indexOf(sh), 1);
+  return { id, wrapShape: 'path', points: pts.length, ...(o && o.remove ? { removed: sid } : {}) };
 }
 /** The two Wrap rows (Position pop, Box panel): shown for an anchored
  *  object, lit on its side. */
@@ -21216,6 +21376,7 @@ document.querySelectorAll('.ar-al').forEach(b => b.addEventListener('click', () 
 function fillPreview(v) {
   if (typeof v === 'string' && v.startsWith('@')) v = swatchHex(v);
   if (typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v)) return v;
+  if (patternShape(v)) return cssPattern({ ...v, size: 0.07 });
   if (v && typeof v === 'object' && Array.isArray(v.stops))
     return 'linear-gradient(90deg,' + v.stops.map(s => s.color).join(',') + ')';
   return 'linear-gradient(90deg,#e66,#6b9e78,#66e)';   // no fill set
@@ -21713,7 +21874,7 @@ function openColorPanel(id) {
     if (open) { open.remove(); return; }
     const ftl = fillTargets(fid);
     const start = ftl.get();
-    const isGrad = !!start && typeof start === 'object';
+    const isGrad = !!start && typeof start === 'object' && Array.isArray(start.stops);
     // Editing state: a gradient is a list of stops with one selected; a solid
     // is the degenerate case of that, so both drive the same square.
     let mode = isGrad ? 'grad' : 'solid';
@@ -22570,8 +22731,9 @@ async function changeDoc(change, { render: draw = true, burst = null } = {}) {
   }
   if ((out === false || (out && out.ok === false)) && untouched()) { withdraw(); return out; }
   factsSeenFill();
+  const linked = symbolsSync();
   markDirty();
-  if (draw) await render();
+  if (draw || linked) await render();
   return out;
 }
 /** ONE undoable change that starts at one moment and ends at another, for the
@@ -22604,7 +22766,7 @@ function beginChange() {
     async commit({ render: draw = true } = {}) {
       if (open) {
         open = false; committed = true;
-        if (untouched()) { withdrawStep(); kept = false; } else { factsSeenFill(); markDirty(); }
+        if (untouched()) { withdrawStep(); kept = false; } else { factsSeenFill(); if (symbolsSync()) draw = true; markDirty(); }
       }
       if (draw) await render();
       return kept;
@@ -24700,6 +24862,135 @@ function shapeBecomePath(sh, cs) {
   for (const k of ['op', 'parts', 'sides', 'inner', 'r', 'corner', 'rot', 'skew', 'flip', 'points', 'rings', 'ends']) delete sh[k];
   sh.kind = 'path';
   pathPut(sh, cs[0].points, cs[0].closed !== false, cs.slice(1).map(c => c.points));
+}
+// ---- linked symbols --------------------------------------------------------
+// A SYMBOL is a set of shapes defined once and placed many times: an icon, a
+// badge, a bullet. Every place it is used (an INSTANCE) stays linked: change
+// a colour, a point or a part's place inside ONE and every other takes the
+// change. Where an instance sits and how big it is are its own.
+//   layout.symbols = { name: { def: [part…], uses: [[shape ids]…] } }
+// A part is everything about a member shape but where it is, plus its box as
+// fractions of the instance's box. The instances are ordinary shapes (and an
+// ordinary group), so the engine draws them with no knowledge of any of this;
+// symbolsSync() runs at the end of every change and carries an edit across.
+const SYM_TOL = 0.0015;
+const SYM_OWN = ['id', 'page', 'x', 'y', 'w', 'h'];
+const symbolOf = id => Object.keys(layout.symbols || {}).find(n => (layout.symbols[n].uses || []).some(u => u.includes(id))) || null;
+function symBox(shs) {
+  const xs = shs.flatMap(o => [o.x, o.x + (+o.w || 0)]), ys = shs.flatMap(o => [o.y, o.y + (+o.h || 0)]);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+function symParts(shs) {
+  const b = symBox(shs), W = b.w || 1, H = b.h || 1, r = v => +v.toFixed(5);
+  return shs.map(o => {
+    const props = {};
+    Object.keys(o).filter(k => !SYM_OWN.includes(k)).sort().forEach(k => { props[k] = clone(o[k]); });
+    return { box: [r((o.x - b.x) / W), r((o.y - b.y) / H), r((+o.w || 0) / W), r((+o.h || 0) / H)], props };
+  });
+}
+const symSame = (a, b) => a.length === b.length && a.every((p, i) =>
+  p.box.every((v, k) => Math.abs(v - b[i].box[k]) <= SYM_TOL) && JSON.stringify(p.props) === JSON.stringify(b[i].props));
+function symWrite(shs, def) {
+  const b = symBox(shs), r = v => +v.toFixed(3);
+  shs.forEach((o, i) => {
+    const part = def[i];
+    Object.keys(o).filter(k => !SYM_OWN.includes(k)).forEach(k => delete o[k]);
+    Object.assign(o, clone(part.props));
+    o.x = r(b.x + part.box[0] * b.w); o.y = r(b.y + part.box[1] * b.h);
+    o.w = r(part.box[2] * b.w); o.h = r(part.box[3] * b.h);
+  });
+}
+/** Carry an edit made in one instance to the others. Runs after every
+ *  change; true when it changed something (the page then needs a redraw). */
+function symbolsSync() {
+  const all = layout.symbols;
+  if (!all) return false;
+  let changed = false;
+  for (const name of Object.keys(all)) {
+    const sym = all[name];
+    // An instance that lost a part (deleted, ungrouped away) is no longer one.
+    sym.uses = (sym.uses || []).filter(u => u.length === sym.def.length && u.every(id => shapeOf(id)));
+    const live = sym.uses.map(u => u.map(shapeOf));
+    const edited = live.find(shs => !symSame(symParts(shs), sym.def));
+    if (!edited) continue;
+    sym.def = symParts(edited);
+    live.forEach(shs => { if (shs !== edited && !symSame(symParts(shs), sym.def)) symWrite(shs, sym.def); });
+    changed = true;
+  }
+  return changed;
+}
+const SYM_NAME = /^[A-Za-z0-9 _-]{1,30}$/;
+const SYM_HOW = 'defineSymbol(name, ids) makes a symbol of shapes on one page (they become its first instance); defineSymbol(name, null) forgets it and leaves its instances as plain shapes. placeSymbol(name, {page, x, y, w?}) puts another instance down. detachSymbol(id) unlinks the instance that shape is part of';
+function _defineSymbolValidate(name, ids) {
+  if (typeof name !== 'string' || !SYM_NAME.test(name)) return { ok: false, error: `a symbol's name is letters, digits, spaces, - and _ (up to 30) — ${SYM_HOW}` };
+  if (ids == null) return (layout.symbols || {})[name] ? { ok: true } : { ok: false, error: `no symbol '${name}'` };
+  if ((layout.symbols || {})[name]) return { ok: false, error: `there is already a symbol '${name}' — placeSymbol('${name}', {page, x, y}) uses it` };
+  const list = [].concat(ids);
+  if (!list.length || list.length > 60) return { ok: false, error: `1 to 60 shapes — ${SYM_HOW}` };
+  const bad = list.find(id => !shapeOf(id));
+  if (bad) return { ok: false, error: `'${bad}' is not a shape — a symbol is made of shapes (flatten or importSvg make shapes of other art)` };
+  if (new Set(list).size !== list.length) return { ok: false, error: 'the same shape twice' };
+  if (new Set(list.map(id => shapeOf(id).page)).size > 1) return { ok: false, error: 'a symbol\'s shapes are on one page' };
+  const used = list.find(id => symbolOf(id));
+  if (used) return { ok: false, error: `'${used}' is already part of the symbol '${symbolOf(used)}' — detachSymbol('${used}') first` };
+  const fixed = list.find(id => isLocked(id) || masterItemOf(id));
+  if (fixed) return { ok: false, error: `'${fixed}' is locked or on a shared layout` };
+  return { ok: true };
+}
+function _defineSymbolApply(name, ids) {
+  if (ids == null) {
+    const n = layout.symbols[name].uses.length;
+    delete layout.symbols[name];
+    if (!Object.keys(layout.symbols).length) delete layout.symbols;
+    return { symbol: name, removed: true, instances: n };
+  }
+  // In stacking order, so an instance is always written back to front.
+  const list = [].concat(ids).sort((a, b) => layout.shapes.indexOf(shapeOf(a)) - layout.shapes.indexOf(shapeOf(b)));
+  (layout.symbols = layout.symbols || {})[name] = { def: symParts(list.map(shapeOf)), uses: [list] };
+  if (list.length > 1 && !(layout.groups || []).some(g => list.every(id => g.includes(id)))) _symGroup(list);
+  return { symbol: name, parts: list.length, ids: list };
+}
+/** The pilot's own group step, kept inside the verb block's rules: a symbol's
+ *  shapes leave any group they were in and become one. */
+function _symGroup(ids) {
+  layout.groups = (layout.groups || []).map(g => g.filter(m => !ids.includes(m))).filter(g => g.length > 1);
+  layout.groups.push([...ids]);
+}
+function _placeSymbolValidate(name, o) {
+  const sym = (layout.symbols || {})[name];
+  if (!sym) return { ok: false, error: `no symbol '${name}'${layout.symbols ? ` — there ${Object.keys(layout.symbols).length === 1 ? 'is' : 'are'}: ${Object.keys(layout.symbols).join(', ')}` : ' — defineSymbol(name, ids) makes one'}` };
+  if (!o || typeof o !== 'object' || !['x', 'y'].every(k => typeof o[k] === 'number' && isFinite(o[k])) || o.page == null
+      || (o.w != null && !(typeof o.w === 'number' && o.w > 0 && o.w <= 60))
+      || Object.keys(o).some(k => !['page', 'x', 'y', 'w'].includes(k)))
+    return { ok: false, error: `placeSymbol(name, {page, x, y, w?}) — where its top-left corner goes, in page inches; w sets its width (its own size when left off)` };
+  if (!sym.uses.length && !sym.size) return { ok: false, error: `the symbol '${name}' has no instance left to copy its size from — give w` };
+  return { ok: true };
+}
+function _placeSymbolApply(name, o) {
+  const sym = layout.symbols[name];
+  // Its size: the first instance's, scaled to w when one is given.
+  const ref = sym.uses.length ? symBox(sym.uses[0].map(shapeOf)) : sym.size;
+  const w = o.w || ref.w, h = ref.w ? ref.h * (w / ref.w) : ref.h;
+  const ids = sym.def.map(part => {
+    const id = freeShapeId(part.props.kind || 'shape');
+    layout.shapes.push({ id, page: o.page, x: +(o.x + part.box[0] * w).toFixed(3), y: +(o.y + part.box[1] * h).toFixed(3),
+                         w: +(part.box[2] * w).toFixed(3), h: +(part.box[3] * h).toFixed(3), ...clone(part.props) });
+    return id;
+  });
+  sym.uses.push(ids);
+  if (ids.length > 1) _symGroup(ids);
+  return { symbol: name, ids, box: { x: o.x, y: o.y, w: +w.toFixed(3), h: +h.toFixed(3) }, instances: sym.uses.length };
+}
+function _detachSymbolValidate(id) {
+  return symbolOf(id) ? { ok: true } : { ok: false, error: `'${id}' is not part of a symbol` };
+}
+function _detachSymbolApply(id) {
+  const name = symbolOf(id), sym = layout.symbols[name];
+  // The last instance leaves its size behind, so the symbol can still be placed.
+  if (sym.uses.length === 1) { const b = symBox(sym.uses[0].map(shapeOf)); sym.size = { w: +b.w.toFixed(3), h: +b.h.toFixed(3) }; }
+  sym.uses = sym.uses.filter(u => !u.includes(id));
+  return { id, symbol: name, instances: sym.uses.length };
 }
 // ---- path tools: live corners, simplify, offset, outline stroke -----------------
 // Four things a drawing program does to an outline, as verbs and as rows of
@@ -37432,8 +37723,16 @@ function _pilotNums(o, keys, verb, { zeroH = false } = {}) {
  *  refused the whole draft ("'not-a-colour' is not a hex colour"). */
 function _pilotValidateFill(fill) {
   if (fill == null) return { ok: true };
+  // A pattern, or a gradient as the object a fill stores.
+  if (fill && typeof fill === 'object' && !Array.isArray(fill)) {
+    if (fill.type === 'pattern')
+      return PATTERN_KINDS.includes(fill.pattern) && HEX_RE.test(fill.color || '') && (fill.bg == null || HEX_RE.test(fill.bg))
+        ? { ok: true }
+        : { ok: false, error: `a pattern is {type: "pattern", pattern: ${PATTERN_KINDS.map(k => `"${k}"`).join(' | ')}, color: "#hex", bg?: "#hex", size?: inches (0.12), weight?: 0.05–0.95 of the tile, angle?: degrees}` };
+    if (gradientShape(fill)) return { ok: true };
+  }
   if (typeof fill !== 'string')
-    return { ok: false, error: 'recolor(id, "#hex" | "@Swatch" | "linear-gradient(…)" | null)' };
+    return { ok: false, error: 'recolor(id, "#hex" | "@Swatch" | "linear-gradient(…)" | {type: "pattern", pattern, color, bg?, size?, weight?, angle?} | null)' };
   const f = fill.trim();
   if (HEX_RE.test(f) || /^(linear|radial|conic)-gradient\(/.test(f)) return { ok: true };
   const sw = /^@(.+?)(?:\s+\d+(?:\.\d+)?%)?$/.exec(f);        // '@Name', '@Name 20%'
@@ -37822,6 +38121,12 @@ const PILOT_BATCH_VERBS = {
                                       if (layout.swatches && !Object.keys(layout.swatches).length) delete layout.swatches;
                                       return { swatch: n, hex: hx || null }; } },
   addPath: { validate: o => _addPathValidate(o), apply: o => _pilotApplyAddPath(o) },
+  // Linked symbols: defined once, placed many times, edited in one place.
+  defineSymbol: { validate: (n, ids) => _defineSymbolValidate(n, ids), apply: (n, ids) => _defineSymbolApply(n, ids) },
+  placeSymbol: { validate: (n, o) => _placeSymbolValidate(n, o), apply: (n, o) => _placeSymbolApply(n, o) },
+  detachSymbol: { validate: id => _detachSymbolValidate(id), apply: id => _detachSymbolApply(id) },
+  // The lines beside a wrapping object follow a shape drawn over it.
+  wrapToShape: { validate: (id, sid, o) => _wrapToShapeValidate(id, sid, o), apply: (id, sid, o) => _wrapToShapeApply(id, sid, o) },
   // Path tools: a live radius on corners; fewer points; an outline grown or
   // shrunk; a stroke as a filled shape.
   roundCorners: { validate: (id, r, idx) => _roundCornersValidate(id, r, idx), apply: (id, r, idx) => _roundCornersApply(id, r, idx) },
@@ -38098,6 +38403,7 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
                           // Further outlines (holes, islands): setPath's set reaches one with ring: 1…
                           ...(sh.rings ? { rings: pathRingsInches(sh).map(r => r.slice(0, 60)) } : {}) } } : {}),
           ...(sh && sh.textPath ? { textPath: clone(sh.textPath) } : {}),
+          ...(sh && layout.symbols && symbolOf(id) ? { symbol: symbolOf(id) } : {}),
           ..._pilotLook(id, el, storeOf(id)),
         });
       });
@@ -38950,6 +39256,19 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
    *  offsetPath(id, by, {join, copy}?) — a closed path grown or shrunk by
    *  `by` inches. outlineStroke(id, {cap, join}?) — the stroke as a filled
    *  shape. */
+  /** wrapToShape(id, shapeId, {remove}?) — the text beside a wrapping object
+   *  follows the outline of a closed shape drawn over it (kept as fractions
+   *  of the object's box, so it travels with it). wrap(id, side, 'box')
+   *  goes back to the rectangle. */
+  async wrapToShape(id, shapeId, o) { return _pilotOne('wrapToShape', [id, shapeId, o ?? null]); },
+  /** Linked symbols. defineSymbol(name, ids) — these shapes are a symbol
+   *  and its first instance; defineSymbol(name, null) forgets it.
+   *  placeSymbol(name, {page, x, y, w?}) — another instance. An edit to any
+   *  instance's look or inner arrangement reaches every other; where an
+   *  instance is and how big are its own. detachSymbol(id) unlinks one. */
+  async defineSymbol(name, ids) { return _pilotOne('defineSymbol', [name, ids ?? null]); },
+  async placeSymbol(name, o) { return _pilotOne('placeSymbol', [name, o]); },
+  async detachSymbol(id) { return _pilotOne('detachSymbol', [id]); },
   async roundCorners(id, r, idx) { return _pilotOne('roundCorners', [id, r, idx ?? null]); },
   async simplifyPath(id, tol) { return _pilotOne('simplifyPath', [id, tol ?? null]); },
   async offsetPath(id, by, o) { return _pilotOne('offsetPath', [id, by, o ?? null]); },
