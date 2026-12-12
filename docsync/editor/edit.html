@@ -33127,6 +33127,14 @@ const SLOT_LINK_CSS = `
   .ds-slotlink { border-radius: 2px; animation: ds-slotlink-fade 2.4s ease-out forwards; }
   @media (prefers-reduced-motion: reduce) { .ds-slotlink { animation: none; box-shadow: 0 0 0 3px rgba(76,145,130,.85); } }
 `;
+/** A selector that finds this hook again in a re-rendered page. */
+function hubSlotLinkSel(el) {
+  for (const a of ['data-slot', 'data-shape', 'data-el']) {
+    const v = el.getAttribute(a);
+    if (v) return `[${a}="${CSS.escape(v)}"]`;
+  }
+  return null;
+}
 function hubSlotFocus(d) {
   if (!(hubSlotLink || hubElLink) || !d || !d.body) return;
   let el;
@@ -33148,7 +33156,22 @@ function hubSlotFocus(d) {
     setSel(d, [id]);
     if (typeof arrangeBar === 'function') arrangeBar(d);
   }
-  try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { try { el.scrollIntoView(); } catch (e2) { /* detached */ } }
+  // Scroll once the render that is wiring this page has finished: it puts
+  // back the scroll it remembered right after wire(), which undid a scroll
+  // started here (the link selected the chart and left the view on the
+  // cover). It scrolls the report's window, as jumpTo does, never
+  // scrollIntoView (see jumpTo's note), and at once, not smoothly: a smooth
+  // scroll down a long report can still be running when a catch-up render
+  // writes its kept scrollTop. Found again by its hook: a later render
+  // replaces the node.
+  const sel = hubSlotLinkSel(el);
+  renderIdle().then(() => {
+    const now = $('out').contentDocument;
+    const n = (now && sel && now.querySelector(sel)) || el;
+    if (!n.isConnected) return;
+    const w = $('out').contentWindow, r = n.getBoundingClientRect();
+    w.scrollTo({ top: Math.max(0, w.scrollY + r.top - Math.max(0, (w.innerHeight - r.height) / 2)), behavior: 'instant' });
+  }).catch(e => swallowed('hubSlotFocus: scroll', e));
   el.classList.add('ds-slotlink');
   setTimeout(() => { try { el.classList.remove('ds-slotlink'); } catch (e) { /* gone */ } }, 2600);
 }
