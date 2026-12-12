@@ -1044,6 +1044,8 @@ def icon_color(fill) -> str:
     than failing: the icon still lands in the report's palette.
     """
     if isinstance(fill, dict):
+        if fill.get("type") == "pattern":
+            return fill.get("color") or "#2F3E46"
         stops = fill.get("stops") or []
         return stops[0].get("color", "#2F3E46") if stops else "#2F3E46"
     if isinstance(fill, str) and fill != "none":
@@ -2172,8 +2174,10 @@ def _fill(v, where: str):
     if isinstance(v, str):
         return _hex(v, where)
     if isinstance(v, dict):
+        if v.get("type") == "pattern":
+            return _check_pattern(v, where)
         if v.get("type") not in ("linear", "radial"):
-            raise LayoutError(f"{where}: gradient 'type' must be 'linear' or 'radial'")
+            raise LayoutError(f"{where}: a fill's 'type' must be 'linear', 'radial' or 'pattern'")
         if v["type"] == "linear" and v.get("angle") is not None:
             _num(v["angle"], f"{where}.angle")
         stops = v.get("stops")
@@ -2186,6 +2190,104 @@ def _fill(v, where: str):
             _alpha(st.get("at"), f"{where}.stops[{j}].at")
         return v
     raise LayoutError(f"{where}: {v!r} is not a hex colour or a gradient")
+
+
+# A PATTERN fill: one small tile repeated — stripes, a grid, dots, checks.
+# {type: "pattern", pattern, color, bg?, size?, weight?, angle?}: `size` is
+# the tile in inches (so a pattern prints at the size it was set, and does
+# not stretch with the object), `weight` how much of the tile the mark takes
+# (a stripe's width, a dot's diameter), `bg` the colour between the marks
+# (none: the page shows through), `angle` turns stripes and grids.
+PATTERN_KINDS = ("stripes", "grid", "dots", "checks")
+PATTERN_KEYS = ("type", "pattern", "color", "bg", "size", "weight", "angle")
+
+
+def _check_pattern(v: dict, where: str) -> dict:
+    extra = sorted(set(v) - set(PATTERN_KEYS))
+    if extra:
+        raise LayoutError(f"{where}: unknown pattern key(s) {', '.join(extra)} — "
+                          f"a pattern takes {', '.join(PATTERN_KEYS[1:])}")
+    if v.get("pattern") not in PATTERN_KINDS:
+        raise LayoutError(f"{where}.pattern: {v.get('pattern')!r} must be one of {', '.join(PATTERN_KINDS)}")
+    _hex(v.get("color"), f"{where}.color")
+    if v.get("bg") is not None:
+        _hex(v["bg"], f"{where}.bg")
+    if v.get("size") is not None and not 0.03 <= _num(v["size"], f"{where}.size") <= 2:
+        raise LayoutError(f"{where}.size: {v['size']} is outside 0.03–2in")
+    if v.get("weight") is not None and not 0.05 <= _num(v["weight"], f"{where}.weight") <= 0.95:
+        raise LayoutError(f"{where}.weight: {v['weight']} is outside 0.05–0.95 of the tile")
+    if v.get("angle") is not None:
+        _num(v["angle"], f"{where}.angle")
+    return v
+
+
+def _pattern_parts(v: dict) -> tuple:
+    """(kind, colour, background or None, tile inches, weight, angle)."""
+    kind = v["pattern"]
+    return (kind, v["color"], v.get("bg"), float(v.get("size") or 0.12),
+            float(v.get("weight") or (0.5 if kind == "dots" else 0.3)),
+            float(v["angle"] if v.get("angle") is not None else (45 if kind == "stripes" else 0)))
+
+
+def _pattern_css(v: dict) -> str:
+    kind, col, bg, size, wt, ang = _pattern_parts(v)
+    g = lambda n: f"{round(n, 4):g}"
+    back = bg or "transparent"
+    if kind == "stripes":
+        return (f"repeating-linear-gradient({g(ang + 90)}deg, {col} 0 {g(size * wt)}in, "
+                f"{back} {g(size * wt)}in {g(size)}in)")
+    if kind == "grid":
+        bar = lambda a: (f"repeating-linear-gradient({g(a)}deg, {col} 0 {g(size * wt)}in, "
+                         f"transparent {g(size * wt)}in {g(size)}in)")
+        return f"{bar(ang + 90)}, {bar(ang + 180)}, {back}"
+    if kind == "dots":
+        r = size * wt / 2
+        return (f"radial-gradient(circle, {col} {g(r)}in, transparent calc({g(r)}in + .5px)) "
+                f"0 0 / {g(size)}in {g(size)}in, {back}")
+    return (f"conic-gradient({col} 25%, {back} 0 50%, {col} 0 75%, {back} 0) "
+            f"0 0 / {g(size)}in {g(size)}in")
+
+
+def _pattern_svg(v: dict, defid: str) -> str:
+    """The tile as an SVG <pattern>, in the shape layer's own unit (inches)."""
+    kind, col, bg, size, wt, ang = _pattern_parts(v)
+    g = lambda n: f"{round(n, 4):g}"
+
+    def rect(x, y, w, h, c):
+        six, a = _split_hex(c)
+        op = f' fill-opacity="{a:g}"' if a < 1 else ""
+        return f'<rect x="{g(x)}" y="{g(y)}" width="{g(w)}" height="{g(h)}" fill="{six}"{op}/>'
+
+    body = rect(0, 0, size, size, bg) if bg else ""
+    if kind == "stripes":
+        body += rect(0, 0, size * wt, size, col)
+    elif kind == "grid":
+        body += rect(0, 0, size * wt, size, col) + rect(size * wt, 0, size * (1 - wt), size * wt, col)
+    elif kind == "dots":
+        six, a = _split_hex(col)
+        op = f' fill-opacity="{a:g}"' if a < 1 else ""
+        body += f'<circle cx="{g(size / 2)}" cy="{g(size / 2)}" r="{g(size * wt / 2)}" fill="{six}"{op}/>'
+    else:
+        body += rect(0, 0, size / 2, size / 2, col) + rect(size / 2, size / 2, size / 2, size / 2, col)
+    turn = f' patternTransform="rotate({g(ang)})"' if ang and kind in ("stripes", "grid") else ""
+    return (f'<pattern id="{defid}" width="{g(size)}" height="{g(size)}" '
+            f'patternUnits="userSpaceOnUse"{turn}>{body}</pattern>')
+
+
+def _pattern_repr(v: dict) -> str:
+    """One colour for the contrast test: the mark over its background (white
+    when there is none), by how much of the tile the mark covers."""
+    kind, col, bg, _size, wt, _ang = _pattern_parts(v)
+    cover = {"stripes": wt, "grid": 1 - (1 - wt) ** 2, "dots": math.pi * (wt / 2) ** 2}.get(kind, 0.5)
+
+    def rgb(c):
+        if not c:
+            return (255.0, 255.0, 255.0)
+        six, a = _split_hex(c)
+        return tuple(int(six[i:i + 2], 16) * a + 255 * (1 - a) for i in (1, 3, 5))
+
+    m, b = rgb(col), rgb(bg)
+    return "#" + "".join(f"{round(m[i] * cover + b[i] * (1 - cover)):02x}" for i in range(3))
 
 
 def _grad_vector(angle: float) -> tuple:
@@ -2202,6 +2304,8 @@ def fill_css(v) -> str:
     solid fill emits exactly the bytes it did before."""
     if not isinstance(v, dict):
         return v
+    if v.get("type") == "pattern":
+        return _pattern_css(v)
     stops = ", ".join(f'{s["color"]} {round(s["at"] * 100, 3):g}%' for s in v["stops"])
     if v["type"] == "radial":
         return f"radial-gradient(circle, {stops})"
@@ -2213,6 +2317,8 @@ def fill_svg_paint(v, defid: str) -> tuple:
     so a solid shape is byte-identical."""
     if not isinstance(v, dict):
         return (v if v is not None else "none"), ""
+    if v.get("type") == "pattern":
+        return f"url(#{defid})", _pattern_svg(v, defid)
     body = ""
     for s in v["stops"]:
         six, a = _split_hex(s["color"])
@@ -2233,6 +2339,8 @@ def fill_repr(v) -> str:
     like it looks. A hex passes straight to is_light_bg, which composites itself."""
     if not isinstance(v, dict):
         return v
+    if v.get("type") == "pattern":
+        return _pattern_repr(v)
     rs = gs = bs = 0.0
     for s in v["stops"]:
         six, a = _split_hex(s["color"])
@@ -4118,7 +4226,9 @@ WRAP_SIDES = ("left", "right")
 # object's rectangle, the picture's own outline (CSS shape-outside read from
 # the image's transparency — a cut-out photo, a logo), or an ellipse in its
 # box (a round portrait).
-WRAP_SHAPES = ("box", "contour", "ellipse")
+# "path" is an outline somebody drew: `wrapPath`, its corners as fractions
+# of the object's box, which the lines follow instead of the rectangle.
+WRAP_SHAPES = ("box", "contour", "ellipse", "path")
 
 
 def _check_wrap(obj: dict, where: str) -> None:
@@ -4137,6 +4247,18 @@ def _check_wrap(obj: dict, where: str) -> None:
     ws = obj.get("wrapShape")
     if ws is not None and ws not in WRAP_SHAPES:
         raise LayoutError(f"{where}.wrapShape: {ws!r} must be one of {', '.join(WRAP_SHAPES)}")
+    wp = obj.get("wrapPath")
+    if ws == "path":
+        if (not isinstance(wp, list) or not 3 <= len(wp) <= 200
+                or not all(isinstance(q, list) and len(q) == 2 for q in wp)):
+            raise LayoutError(f"{where}.wrapPath: the outline the text follows — 3 to 200 [x, y] "
+                              f"points, fractions of the object's box")
+        for j, q in enumerate(wp):
+            for v in q:
+                if not 0 <= _num(v, f"{where}.wrapPath[{j}]") <= 1:
+                    raise LayoutError(f"{where}.wrapPath[{j}]: {v} is outside the object's box (0–1)")
+    elif wp is not None:
+        raise LayoutError(f"{where}.wrapPath: only with wrapShape 'path'")
 
 
 def _check_anchor(a, where: str) -> None:
@@ -4174,7 +4296,10 @@ def anchor_attrs(obj: dict) -> str:
         out += f' data-wrap="{obj["wrap"]}"'
         if obj.get("wrapPad") is not None:
             out += f' data-wrap-pad="{float(obj["wrapPad"]):g}"'
-        if obj.get("wrapShape") and obj["wrapShape"] != "box":
+        if obj.get("wrapShape") == "path":
+            out += ' data-wrap-poly="' + ",".join(
+                f"{round(float(x) * 100, 2):g}% {round(float(y) * 100, 2):g}%" for x, y in obj["wrapPath"]) + '"'
+        elif obj.get("wrapShape") and obj["wrapShape"] != "box":
             out += f' data-wrap-shape="{obj["wrapShape"]}"'
     return out
 
@@ -4695,6 +4820,18 @@ WRAPSHAPE_JS = (
     "el.style.shapeOutside=shp==='ellipse'?'ellipse(50% 50%)':(im?'url(\"'+im.currentSrc+'\")':'none');"
     "el.style.shapeImageThreshold='0.4';el.style.shapeMargin=pad;el.style.margin='0';});}"
     "window.__dsWrapShape=go;go();addEventListener('load',go);addEventListener('resize',go);"
+    "if(document.fonts&&document.fonts.ready)document.fonts.ready.then(go);})();"
+)
+
+# Wrap to a drawn outline: its own script again, so nothing that does not use
+# it changes by a byte. The polygon is in the float's own box; shape-margin
+# keeps the words off it.
+WRAPPOLY_JS = (
+    "(function(){function go(){[].forEach.call(document.querySelectorAll('[data-wrap-poly]'),function(el){"
+    "var pad=(el.getAttribute('data-wrap-pad')||'0.12')+'in';"
+    "el.style.shapeOutside='polygon('+el.getAttribute('data-wrap-poly')+')';"
+    "el.style.shapeMargin=pad;el.style.margin='0';});}"
+    "window.__dsWrapPoly=go;go();addEventListener('load',go);addEventListener('resize',go);"
     "if(document.fonts&&document.fonts.ready)document.fonts.ready.then(go);})();"
 )
 
@@ -5290,6 +5427,8 @@ def resolve_swatches(raw: dict) -> dict:
                     r = ref(st["color"], f"swatch '{n}'.stops[{j}].color", solid)
                     if r:
                         st["color"] = tint_hex(r[0], float(r[1])) if r[1] else r[0]
+            if g.get("type") == "pattern":
+                raise LayoutError(f"swatch '{n}': a swatch is a colour or a gradient, not a pattern")
             grads[n] = _fill(g, f"swatch '{n}'")
 
     def one(v, where):
@@ -6021,10 +6160,14 @@ class Layout:
             return ""
         objs = list(self.boxes) + list(self.tables) + [p for p in self.positions.values()
                                                        if isinstance(p, dict)]
-        if not any(o.get("wrap") and o.get("wrapShape") not in (None, "box") for o in objs):
-            return ""
+        out = ""
+        if any(o.get("wrap") and o.get("wrapShape") == "path" for o in objs):
+            out = f"<script>{WRAPPOLY_JS}</script>"
+        if not any(o.get("wrap") and o.get("wrapShape") not in (None, "box", "path") for o in objs):
+            self._wrapshape_sent = bool(out)
+            return out
         self._wrapshape_sent = True
-        return f"<script>{WRAPSHAPE_JS}</script>"
+        return f"<script>{WRAPSHAPE_JS}</script>" + out
 
     def _tabs_once(self) -> str:
         """TABS_JS, once, when some text style sets tab stops."""

@@ -1061,7 +1061,7 @@ check("a gradient needs a known type",
       _layout_error({"fill": {"card.a": {"type": "conic",
                                          "stops": [{"color": "#fff", "at": 0},
                                                    {"color": "#000", "at": 1}]}}}),
-      "'linear' or 'radial'")
+      "'linear', 'radial' or 'pattern'")
 check("a gradient stop needs a hex colour",
       _layout_error({"fill": {"card.a": {"type": "linear",
                                          "stops": [{"color": "teal", "at": 0},
@@ -4693,6 +4693,29 @@ check_eq("a path's further outlines are drawn closed after it, in the same box",
          path_d([{"x": 0, "y": 0}, {"x": 1, "y": 0}, {"x": 1, "y": 1}], True, 0, 0, 2, 2,
                 [[{"x": 0.6, "y": 0.2}, {"x": 0.8, "y": 0.2}, {"x": 0.8, "y": 0.4}]]),
          "M0.0 0.0L2.0 0.0L2.0 2.0L0.0 0.0ZM1.2 0.4L1.6 0.4L1.6 0.8L1.2 0.4Z")
+_PAT = {"type": "pattern", "pattern": "stripes", "color": "#354F52", "bg": "#CAD2C5", "size": 0.2, "weight": 0.4, "angle": 30}
+check_eq("a pattern fill is CSS gradients for a box, sized in inches",
+         fill_css(_PAT), "repeating-linear-gradient(120deg, #354F52 0 0.08in, #CAD2C5 0.08in 0.2in)")
+check_eq("and an SVG <pattern> for a shape, in the shape layer's inches",
+         fill_svg_paint(_PAT, "p1"),
+         ("url(#p1)", '<pattern id="p1" width="0.2" height="0.2" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">'
+                      '<rect x="0" y="0" width="0.2" height="0.2" fill="#CAD2C5"/>'
+                      '<rect x="0" y="0" width="0.08" height="0.2" fill="#354F52"/></pattern>'))
+check_eq("its one colour for contrast mixes mark and background by cover; dots and checks draw too",
+         (fill_repr(_PAT), "circle" in fill_svg_paint(dict(_PAT, pattern="dots"), "d")[1],
+          fill_css(dict(_PAT, pattern="checks")).startswith("conic-gradient(")),
+         ("#8e9e97", True, True))
+check_eq("a pattern nobody knows, and a pattern as a swatch, are refused",
+         ("stripes" in _layout_error({"shapes": [{"id": "s", "page": 1, "kind": "rect", "x": 1, "y": 1, "w": 1, "h": 1,
+                                                    "fill": {"type": "pattern", "pattern": "plaid", "color": "#000000"}}]}),
+          "not a pattern" in _layout_error({"swatches": {"P": dict(_PAT)}})), (True, True))
+_WB = {"id": "w", "page": 1, "x": 1, "y": 1, "w": 2, "md": "x", "anchor": {"to": "a"}, "wrap": "left"}
+check_eq("wrap to a drawn outline: the points ride as a polygon, in percent of the object's box",
+         'data-wrap-poly="0% 0%,100% 0%,50% 100%"' in anchor_attrs(dict(_WB, wrapShape="path", wrapPath=[[0, 0], [1, 0], [0.5, 1]])), True)
+check_eq("the outline needs three points inside the box, and wrapShape 'path' to go with",
+         ("wrapPath" in _layout_error({"boxes": [dict(_WB, wrapShape="path", wrapPath=[[0, 0], [1, 2], [0, 1]])]}),
+          "wrapPath" in _layout_error({"boxes": [dict(_WB, wrapShape="path")]}),
+          "only with" in _layout_error({"boxes": [dict(_WB, wrapPath=[[0, 0], [1, 0], [0, 1]])]})), (True, True, True))
 _sqr = [{"x": 0, "y": 0, "r": 0.25}, {"x": 1, "y": 0}, {"x": 1, "y": 1, "r": 5}, {"x": 0, "y": 1}]
 check_eq("a live corner: an arc where the point's sides are straight, giving way at half a side; the points stay",
          path_d(_sqr, True, 1, 1, 2, 2),

@@ -358,6 +358,9 @@ ids it returns:
 | `roundCorners(id, r, [indexes]?)` | a live corner radius (inches) on a path's corners — every one, or the outline points named; 0 takes it off; a rectangle, triangle, arrow, polygon or star becomes a path first |
 | `simplifyPath(id, tolerance?)` / `offsetPath(id, by, {join?, copy?})` / `outlineStroke(id, {cap?, join?})` | fewer points for the same outline; a closed path grown or shrunk by inches (`copy: true` leaves a halo behind it); a stroke as a filled shape |
 | `repeatAround(ids, count, cx, cy, angle?)` / `repeatGrid(ids, cols, rows, dx, dy)` | `count` in all around a centre, each turned; cols by rows in all — one undo step |
+| `recolor(id, {type: "pattern", pattern, color, bg?, size?, weight?, angle?})` | a pattern fill: `stripes`, `grid`, `dots` or `checks`; `size` is the tile in inches |
+| `wrapToShape(id, shapeId, {remove?})` | the text beside a wrapping object follows a closed shape drawn over it (`wrap(id, side)` first; `wrap(id, side, 'box')` undoes it) |
+| `defineSymbol(name, ids \| null)` / `placeSymbol(name, {page, x, y, w?})` / `detachSymbol(id)` | linked symbols: shapes defined once and placed many times; an edit to one instance reaches the others, place and size stay its own |
 | `importSvg({svg, page?, x?, y?, w? \| h?})` | an SVG file's text as editable shapes: one pen path per drawn element (transforms, holes, colours and opacity kept), grouped; `leftOut` names what was dropped (text, pictures, gradients) |
 | `textOnPath(id, {text, size?, font?, weight?, italic?, color?, tracking?, align?, at?, shift?, reverse?} \| null)` | words along a path, an ellipse or a line (a seal: one ellipse over the top, a second with `reverse: true` along the bottom); a partial object changes only what it names |
 | `shapeImage(id, {src, fit?, align?} \| null)` / `pasteInto(shapeId, pictureBoxId)` | a picture inside a closed shape, clipped to it; Paste Into moves a picture box's picture in and drops the box |
