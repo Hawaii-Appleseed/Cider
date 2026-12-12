@@ -296,6 +296,78 @@ def _check_drawing(s: dict, where: str) -> None:
             if p["kind"] == "path":
                 _check_points(p.get("points"), w)
                 _check_rings(p.get("rings"), w)
+# Text on a path (INDESIGN_PARITY.md 74): words set along a shape's own
+# outline — a seal's arc, a banner's curve. `textPath` on a path, an ellipse
+# or a line: {text, size (px), font?, weight?, italic?, color?, tracking?,
+# align: start|middle|end, at (0–100, where along the outline), shift (inches
+# off the line, + is the outer side), reverse (run the other way round)}.
+# An ellipse's outline starts at its lowest point and runs clockwise, so the
+# default — the middle of the words at 50% — is centred over the top; reversed
+# it starts at the top, and the same default is centred along the bottom,
+# reading left to right. SVG <textPath> does the setting, so the words are
+# real text: selectable, read aloud, sharp in a PDF.
+TEXT_PATH_KINDS = ("path", "ellipse", "line")
+TEXT_PATH_ALIGNS = ("start", "middle", "end")
+TEXT_PATH_KEYS = ("text", "size", "font", "weight", "italic", "color", "tracking",
+                  "align", "at", "shift", "reverse")
+TEXT_PATH_MAX = 400
+
+
+def text_path_d(s: dict, x, y, w, h) -> str:
+    """The line a shape's textPath runs along, as path data in inches."""
+    rev = bool((s.get("textPath") or {}).get("reverse"))
+    k = s.get("kind")
+    if k == "ellipse":
+        rx, ry, cx = w / 2, h / 2, x + w / 2
+        a, b, sw = (y, y + h, 0) if rev else (y + h, y, 1)
+        return (f"M{_f(cx)} {_f(a)}A{_f(rx)} {_f(ry)} 0 1 {sw} {_f(cx)} {_f(b)}"
+                f"A{_f(rx)} {_f(ry)} 0 1 {sw} {_f(cx)} {_f(a)}")
+    if k == "line":
+        return (f"M{_f(x + w)} {_f(y + h)}L{_f(x)} {_f(y)}" if rev
+                else f"M{_f(x)} {_f(y)}L{_f(x + w)} {_f(y + h)}")
+    pts, closed = list(s.get("points") or []), bool(s.get("closed"))
+    if rev:
+        # The same outline walked backwards: each point's handles change places.
+        pts = [dict({"x": q["x"], "y": q["y"]},
+                    **({"in": q["out"]} if q.get("out") else {}),
+                    **({"out": q["in"]} if q.get("in") else {})) for q in reversed(pts)]
+    return path_d(pts, closed, x, y, w, h)
+
+
+def _check_text_path(s: dict, where: str) -> None:
+    tp, w = s["textPath"], f"{where}.textPath"
+    if s.get("kind") not in TEXT_PATH_KINDS:
+        raise LayoutError(f"{w}: words run along a {', '.join(TEXT_PATH_KINDS[:-1])} or "
+                          f"{TEXT_PATH_KINDS[-1]} — convert this shape to a path first")
+    if s.get("image") is not None:
+        raise LayoutError(f"{w}: a shape holds a picture or carries words along it, not both")
+    if not isinstance(tp, dict) or not isinstance(tp.get("text"), str) or not tp["text"].strip():
+        raise LayoutError(f"{w}: expected {{text, size, …}} with the words")
+    bad = [k for k in tp if k not in TEXT_PATH_KEYS]
+    if bad:
+        raise LayoutError(f"{w}: unknown {', '.join(bad)} — {', '.join(TEXT_PATH_KEYS)}")
+    if len(tp["text"]) > TEXT_PATH_MAX or "\n" in tp["text"]:
+        raise LayoutError(f"{w}.text: one line, up to {TEXT_PATH_MAX} characters")
+    if tp.get("size") is not None:
+        v = _num(tp["size"], f"{w}.size")
+        if not MIN_TEXT_PX <= v <= 400:
+            raise LayoutError(f"{w}.size: {v:g}px is outside {MIN_TEXT_PX:g}–400px")
+    _check_text({k: tp[k] for k in ("font", "weight", "color") if tp.get(k) is not None}, w)
+    if tp.get("weight") is not None and tp.get("font") is None:
+        if tp["weight"] not in (100, 200, 300, 400, 500, 600, 700, 800, 900):
+            raise LayoutError(f"{w}.weight: 100 to 900 in hundreds")
+    if tp.get("italic") is not None and not isinstance(tp["italic"], bool):
+        raise LayoutError(f"{w}.italic: true or false")
+    if tp.get("reverse") is not None and not isinstance(tp["reverse"], bool):
+        raise LayoutError(f"{w}.reverse: true or false")
+    if tp.get("align") is not None and tp["align"] not in TEXT_PATH_ALIGNS:
+        raise LayoutError(f"{w}.align must be one of {', '.join(TEXT_PATH_ALIGNS)}")
+    if tp.get("at") is not None and not 0 <= _num(tp["at"], f"{w}.at") <= 100:
+        raise LayoutError(f"{w}.at: a place along the outline, 0 to 100")
+    if tp.get("shift") is not None and not -2 <= _num(tp["shift"], f"{w}.shift") <= 2:
+        raise LayoutError(f"{w}.shift: inches off the line, -2 to 2")
+    if tp.get("tracking") is not None and not -5 <= _num(tp["tracking"], f"{w}.tracking") <= 40:
+        raise LayoutError(f"{w}.tracking: px between the letters, -5 to 40")
 LINE_ENDS = ("none", "start", "end", "both")
 
 # --- charts ---------------------------------------------------------------
@@ -6520,6 +6592,8 @@ class Layout:
         _check_shape_look(self.dressed(s), where)
         if s.get("image") is not None:
             _check_shape_image(s, where)
+        if s.get("textPath") is not None:
+            _check_text_path(s, where)
         if s.get("rot") is not None:
             _num(s["rot"], f"{where}.rot")
         _check_skew(s, where)
@@ -6920,6 +6994,10 @@ class Layout:
                      if isinstance(st.get("style"), dict)]
                   + [self.styled_as(self.dressed(b).get("style"))
                      for m in self.masters.values() for b in (m.get("boxes") or [])])
+        # Words along a shape (74) name their own face.
+        styles += [{k: sh["textPath"].get(k) for k in ("font", "weight", "italic")}
+                   for sh in self.shapes if isinstance(sh.get("textPath"), dict)
+                   and sh["textPath"].get("font")]
         # And the words: a run that sets a family or a weight on some words
         # (`[words]{font="Lora" weight=700}`) needs that face fetched too. A
         # weight with no family is the family around it, which only the page
@@ -8064,7 +8142,51 @@ class Layout:
         s = self.dressed(s)
         if s.get("image") and s.get("kind") in IMAGE_SHAPE_KINDS:
             return self._image_shape(s)
+        if s.get("textPath") and s.get("kind") in TEXT_PATH_KINDS:
+            return self._text_path_shape(s)
         return self._shape_plain(s)
+
+    def _text_path_shape(self, s: dict) -> str:
+        """A shape with words along it (74): one <g> carrying the shape's id,
+        turn, opacity and effects, holding its outline painted as it would be
+        alone, the line the words follow, and the words."""
+        x, y, w, h = (float(s[k]) for k in ("x", "y", "w", "h"))
+        sid, tp = s["id"], s["textPath"]
+        bare = dict(s, alpha=None, shadow=None, glow=None, blend=None, rot=None,
+                    skew=None, flip=None, anim=None, textPath=None)
+        bare.pop("_master", None)
+        geom = re.sub(r'\s(data-shape|data-ox|data-oy|data-ow|data-oh|id|class)="[^"]*"',
+                      "", self._shape_plain(bare))
+        outer = self._shape_plain(dict(s, kind="rect", r=0, corner=None, textPath=None,
+                                       dash=None, ends=None))
+        attrs = re.match(r"<rect [^>]*?(fill=.*?)/>$", outer).group(1).strip()
+        attrs = re.sub(r'(^|\s)(fill|stroke|stroke-width)="[^"]*"', "", attrs).strip()
+        o = f'data-ox="{x}" data-oy="{y}" data-ow="{w}" data-oh="{h}"'
+        size = max(float(tp.get("size") or 18), MIN_TEXT_PX) / 96
+        bits = [f'font-size="{size:.4f}"', f'fill="{tp.get("color") or "#1A1A1A"}"',
+                'stroke="none"', f'text-anchor="{tp.get("align") or "middle"}"']
+        css = []
+        if tp.get("font"):
+            hub = HUB_FONTS.get(tp["font"])
+            css.append(f"font-family:'{tp['font']}','{hub['fallback']}',sans-serif" if hub
+                       else f"font-family:'{tp['font']}'")
+        if tp.get("weight"):
+            bits.append(f'font-weight="{int(tp["weight"])}"')
+        if tp.get("italic"):
+            bits.append('font-style="italic"')
+        if tp.get("tracking"):
+            bits.append(f'letter-spacing="{float(tp["tracking"]) / 96:.4f}"')
+        if css:
+            bits.append(f'style="{";".join(css)}"')
+        at = tp.get("at")
+        at = 50 if at is None and (tp.get("align") or "middle") == "middle" else (at or 0)
+        words = _xml(tp["text"])
+        if tp.get("shift"):
+            words = f'<tspan dy="{-float(tp["shift"]):.4f}">{words}</tspan>'
+        return (f'<g {o} {attrs}>{geom}'
+                f'<path id="ds-tp-{sid}" d="{text_path_d(s, x, y, w, h)}" fill="none" stroke="none"/>'
+                f'<text {" ".join(bits)}><textPath href="#ds-tp-{sid}" startOffset="{at:g}%">'
+                f'{words}</textPath></text></g>')
 
     def _image_shape(self, s: dict) -> str:
         """A shape with a picture inside (58): one <g> carrying the shape's
