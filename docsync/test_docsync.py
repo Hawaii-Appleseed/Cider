@@ -4693,6 +4693,16 @@ check_eq("a path's further outlines are drawn closed after it, in the same box",
          path_d([{"x": 0, "y": 0}, {"x": 1, "y": 0}, {"x": 1, "y": 1}], True, 0, 0, 2, 2,
                 [[{"x": 0.6, "y": 0.2}, {"x": 0.8, "y": 0.2}, {"x": 0.8, "y": 0.4}]]),
          "M0.0 0.0L2.0 0.0L2.0 2.0L0.0 0.0ZM1.2 0.4L1.6 0.4L1.6 0.8L1.2 0.4Z")
+_sqr = [{"x": 0, "y": 0, "r": 0.25}, {"x": 1, "y": 0}, {"x": 1, "y": 1, "r": 5}, {"x": 0, "y": 1}]
+check_eq("a live corner: an arc where the point's sides are straight, giving way at half a side; the points stay",
+         path_d(_sqr, True, 1, 1, 2, 2),
+         "M1.25 1.0L3.0 1.0L3.0 2.0A1.0 1.0 0 0 1 2.0 3.0L1.0 3.0L1.0 1.25A0.25 0.25 0 0 1 1.25 1.0Z")
+check_eq("an open path's ends are not corners, and a point with a handle is not rounded",
+         (path_d(_sqr, False, 1, 1, 2, 2), "A" in path_d([dict(_sqr[0], out=[0.1, 0])] + _sqr[1:3], True, 0, 0, 1, 1).split("Z")[0][:20]),
+         ("M1.0 1.0L3.0 1.0L3.0 2.0A1.0 1.0 0 0 1 2.0 3.0L1.0 3.0", False))
+check_eq("a corner radius is inches, 0 to 5",
+         ".r" in _layout_error({"shapes": [{"id": "p", "page": 1, "kind": "path", "x": 1, "y": 1, "w": 1, "h": 1,
+                                             "points": [{"x": 0, "y": 0, "r": 9}, {"x": 1, "y": 1}]}]}), True)
 check_eq("a path's rings are lists of points",
          "rings" in _layout_error({"shapes": [{"id": "p", "page": 1, "kind": "path", "x": 1, "y": 1, "w": 1, "h": 1,
                                                "points": [{"x": 0, "y": 0}, {"x": 1, "y": 1}], "rings": [[{"x": 0}]]}]}), True)
