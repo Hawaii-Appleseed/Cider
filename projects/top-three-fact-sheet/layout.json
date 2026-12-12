@@ -139,10 +139,10 @@
           {
             "name": "Loss $M",
             "data": [
-              33.5,
-              28.7,
-              8.4,
-              6
+              33.6,
+              34.5,
+              8.9,
+              6.2
             ],
             "color": "#253551"
           }
@@ -823,7 +823,7 @@
       "y": 2.92,
       "w": 4.2,
       "z": 13,
-      "md": "**Food/excise falls from $64M (2023) to estimated $53M (2028)** even if renewed: its amounts and income limits don't rise with inflation.",
+      "md": "**Food/excise falls from $64M (2023) to estimated $54M (2028)** even if renewed: its amounts and income limits don't rise with inflation.",
       "style": {
         "font": "Poppins",
         "size": 10.5,
@@ -854,7 +854,7 @@
       "y": 6.62,
       "w": 3.6,
       "z": 15,
-      "md": "**Total loss by family type**, EITC and Refundable Food/Excise Tax Credit, 2028",
+      "md": "**Total loss by family type**, all three credits, 2028",
       "style": {
         "font": "Poppins",
         "size": 11,
@@ -868,7 +868,7 @@
       "y": 8.55,
       "w": 3.25,
       "z": 16,
-      "md": "**Single parents** are hit hardest: in 2028, 64% lose part of a credit, averaging **$817**.",
+      "md": "**Single parents** are hit hardest: in 2028, 67% lose part of a credit, averaging **$782**.",
       "style": {
         "font": "Poppins",
         "size": 11,
@@ -1215,7 +1215,7 @@
       "y": 6.52,
       "w": 1.88,
       "z": 8,
-      "md": "In 2028, roughly 175,000–185,000 households would get reduced benefits. Single parents would lose $817 on average.",
+      "md": "In 2028, roughly 182,000–197,000 households would get reduced benefits. Single parents would lose $782 on average.",
       "style": {
         "font": "Poppins",
         "size": 11,
@@ -1230,7 +1230,7 @@
       "y": 6.35,
       "w": 1.88,
       "z": 8,
-      "md": "Wages are taxed at up to **13%**. Profits from selling stocks, land, and other investments are **capped at 7.25%**.",
+      "md": "Wages are taxed at up to **{fact:top-income-tax-rate|pct}**. Profits from selling stocks, land, and other investments are **capped at 7.25%**.",
       "style": {
         "font": "Poppins",
         "size": 11,
@@ -1496,7 +1496,7 @@
       "y": 2.35,
       "w": 2.2,
       "z": 35,
-      "md": "**$40.3M**",
+      "md": "**{fact:wfc-eitc-loss-2028|$M1}**",
       "style": {
         "size": 15,
         "weight": 700,
@@ -1564,7 +1564,7 @@
       "y": 4.5,
       "w": 2.1,
       "z": 14,
-      "md": "**Less for working families** in 2028 if the three credits expire: **$40.3M** EITC, **$33.6M** food/excise, **$9.2M** child care credit.",
+      "md": "**Less for working families** in 2028 if the three credits expire: **{fact:wfc-eitc-loss-2028|$M1}** EITC, **$33.6M** food/excise, **$9.2M** child care credit.",
       "style": {
         "size": 12.5,
         "color": "#3D4A5C",
@@ -1606,7 +1606,7 @@
       "y": 9.2,
       "w": 1.85,
       "z": 39,
-      "md": "**175,000–185,000**",
+      "md": "**182,000–197,000**",
       "style": {
         "size": 16,
         "weight": 700,
@@ -1718,28 +1718,28 @@
         ],
         [
           "Lowest 20%",
-          "$460",
-          "$34.2M"
+          "$395",
+          "$29.7M"
         ],
         [
           "Second 20%",
-          "$533",
-          "$18.8M"
+          "$498",
+          "$17.8M"
         ],
         [
           "Middle 20%",
-          "$356",
-          "$8.9M"
+          "$452",
+          "$12.0M"
         ],
         [
           "Fourth 20%",
-          "$366",
-          "$6.9M"
+          "$510",
+          "$11.4M"
         ],
         [
           "Top 20%",
-          "$292",
-          "$7.6M"
+          "$414",
+          "$12.3M"
         ]
       ],
       "style": {
@@ -1824,5 +1824,9 @@
   },
   "locked": [
     "s21-rect"
-  ]
+  ],
+  "factsSeen": {
+    "top-income-tax-rate": 13,
+    "wfc-eitc-loss-2028": 41700000
+  }
 }
