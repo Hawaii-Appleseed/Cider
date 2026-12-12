@@ -62,6 +62,7 @@ export const CORES = {
   _pasteIntoApply: 'pasteInto',
   _shapeImageApply: 'shapeImage',
   _textPathApply: 'textOnPath',
+  _importSvgApply: 'importSvg',
   _unthreadApply: 'unthread',
   _threadApply: 'thread',
   tableMerge: 'mergeCells',
