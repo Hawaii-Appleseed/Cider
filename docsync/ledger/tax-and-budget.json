@@ -17,8 +17,14 @@
       "checked": "Claude against the TY2023 XLSX ($2,041.4M of $2,645.7M, residents), 2026-11-23",
       "note": "Residents and nonresidents together in TY2023 are also 77 percent.",
       "history": [
-        {"value": 70, "shown": "70 percent", "as_of": "tax year 2022", "since": "2024-12", "until": "2025-11",
-         "note": "TY2022 Table 21, residents and nonresidents together ($3,110.6M of $4,420.9M)."}
+        {
+          "value": 70,
+          "shown": "70 percent",
+          "as_of": "tax year 2022",
+          "since": "2024-12",
+          "until": "2025-11",
+          "note": "TY2022 Table 21, residents and nonresidents together ($3,110.6M of $4,420.9M)."
+        }
       ]
     },
     {
@@ -37,8 +43,14 @@
       "checked": "Claude against the DOTAX presentation, slides 12-15, 2026-11-23 (the Act text itself was not opened)",
       "note": "13 percent applies above $500,000 of taxable income for single and married-filing-separately filers, $750,000 for heads of household and $1,000,000 for joint filers. The act is Act 24, not Act 25.",
       "history": [
-        {"value": 11, "shown": "11 percent", "as_of": "tax years 2009-2026", "since": "2009-01-01", "until": "2026-12-31",
-         "note": "Pin words about 2026 law to a 2026 date and they keep saying 11 percent."}
+        {
+          "value": 11,
+          "shown": "11 percent",
+          "as_of": "tax years 2009-2026",
+          "since": "2009-01-01",
+          "until": "2026-12-31",
+          "note": "Pin words about 2026 law to a 2026 date and they keep saying 11 percent."
+        }
       ]
     },
     {
@@ -68,6 +80,48 @@
       "status": "confirmed",
       "checked": "Claude against Census-Forecaster site/data/working-family-credits/by_credit_ty2028.csv, run of 2026-11-22, 2026-11-23",
       "note": "The same run gives $33.8 million from the food/excise credit and $84.6 million in all. wfc-credits' Table 8 (42.8) and the fact sheet's $43M come from an earlier run."
+    },
+    {
+      "id": "ctc-children-out-of-poverty-2021",
+      "says": "U.S. children the Child Tax Credit lifted out of poverty in 2021, by the Supplemental Poverty Measure (the 2021 expansion alone accounts for 2.1 million of them)",
+      "value": 2900000,
+      "unit": "count",
+      "shown": "2.9 million",
+      "as_of": "2021 (SPM thresholds as published in 2022)",
+      "since": "2022-11",
+      "source": "U.S. Census Bureau, Kalee Burns and Liana Fox, \"The Impact of the 2021 Expanded Child Tax Credit on Child Poverty,\" working paper SEHSD-WP2022-24, November 22, 2022",
+      "url": "https://www.census.gov/library/working-papers/2022/demo/SEHSD-wp2022-24.html",
+      "match": "2\\.9 million children|children.*out of poverty",
+      "status": "proposed",
+      "note": "Checked by Claude against the Census working paper page, 2026-12-11: \"the Child Tax Credit lifted 2.9 million children out of poverty\"; \"the 2021 expansion ... accounted for 2.1 million of these 2.9 million children.\" Our writing often credits all 2.9 million to the expansion; say \"the Child Tax Credit\" or use 2.1 million for the expansion. BLS re-released the 2019-2024 SPM thresholds on July 17, 2026 after coding errors (Census working paper SEHSD-WP2026-17); check whether this count was revised before confirming."
+    },
+    {
+      "id": "eitc-children-out-of-poverty",
+      "says": "U.S. children the federal Earned Income Tax Credit lifted out of poverty in a year, by the Supplemental Poverty Measure",
+      "value": 2055000,
+      "unit": "count",
+      "shown": "2.1 million",
+      "as_of": "2025",
+      "since": "2026-09",
+      "source": "U.S. Census Bureau, Poverty in the United States: 2025 (P60-290), Table 6, September 2026",
+      "url": "https://www2.census.gov/programs-surveys/demo/tables/p60/290/table_6_spm_program_effect_counts.xlsx",
+      "match": "EITC|earned income",
+      "status": "proposed",
+      "note": "Proposed, not confirmed: figure from a research read of the Census table (2,055,000 children, margin of error 226,000; 4,032,000 people), not opened by Claude itself. CBPP said \"about 3 million children\" (2018 data) until December 2025, then 2.3 million (2024 data). Census refundable-credit totals (EITC plus refundable CTC) are larger and not comparable."
+    },
+    {
+      "id": "hawaii-tax-share-lowest-fifth",
+      "says": "State and local taxes as a share of income for Hawaiʻi's lowest-income 20 percent of households",
+      "value": 14.1,
+      "unit": "pct",
+      "shown": "14.1 percent",
+      "as_of": "2024 tax law at 2023 income levels (Who Pays? 7th edition)",
+      "since": "2024-01",
+      "source": "Institute on Taxation and Economic Policy, Who Pays? 7th edition, Hawaiʻi, January 2024",
+      "url": "https://itep.org/wp-content/uploads/itep-whopays7-Hawaii.pdf",
+      "match": "lowest|bottom 20|bottom fifth|poorest",
+      "status": "proposed",
+      "note": "Checked by Claude against the ITEP Hawaiʻi PDF text, 2026-12-11: Total Taxes row reads 14.1% for the lowest 20 percent and 10.1% for the top 1 percent. Replaces the 6th edition (October 2018) figure of 15.0 percent, which our 2022-2024 writing cites. ITEP warns that editions use different methods and income years, so 15.0 to 14.1 is a newer estimate, not a measured drop. No 8th edition found as of December 2026."
     }
   ]
 }

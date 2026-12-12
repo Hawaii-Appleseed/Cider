@@ -1,5 +1,90 @@
 {
   "area": "transportation",
   "name": "Transportation Equity",
-  "facts": []
+  "facts": [
+    {
+      "id": "hawaii-car-cost-per-household",
+      "says": "Private cost of car ownership per Hawaiʻi household, per year",
+      "value": 21800,
+      "unit": "usd",
+      "shown": "$21,800",
+      "as_of": "2023 dollars",
+      "since": "2025-07",
+      "source": "Ulupono Initiative, The Cost of the Vehicle Economy in Hawaiʻi, 2025 Report, April 2025 (2023 dollars; median household income $94,814, ACS 5-year via the Hawaiʻi State Data Center)",
+      "url": "https://www.ulupono.com/media/rddfxc20/the-cost-of-the-vehicle-economy-in-hawaii_2025-7-14-final.pdf",
+      "match": "car|vehicle",
+      "status": "proposed",
+      "note": "Checked by Claude against the report summary, 2026-12-11: \"an extra $21,800 per household, per year.\" This divides total private cost ($10.8 billion, including residential parking land) by all households; the report gives no per-car figure, so it is not \"two cars at $X each.\" Replaces the 2021 figure of $16,200 ($8,100 per car)."
+    },
+    {
+      "id": "hawaii-car-cost-share-income",
+      "says": "Private cost of car ownership as a share of a Hawaiʻi household's pre-tax income",
+      "value": 22.9,
+      "unit": "pct",
+      "shown": "just under 23 percent",
+      "as_of": "2023 dollars",
+      "since": "2025-07",
+      "source": "Ulupono Initiative, The Cost of the Vehicle Economy in Hawaiʻi, 2025 Report, April 2025 (2023 dollars; median household income $94,814, ACS 5-year via the Hawaiʻi State Data Center)",
+      "url": "https://www.ulupono.com/media/rddfxc20/the-cost-of-the-vehicle-economy-in-hawaii_2025-7-14-final.pdf",
+      "match": "car|vehicle",
+      "status": "proposed",
+      "note": "Checked by Claude against the report text, 2026-12-11 (p. 11): public and private costs come to \"just over 35 percent and just under 23 percent of household pre-tax income, respectively.\" The value 22.9 stands in for \"just under 23.\" Replaces the 2021 Ulupono figure of about 20 percent (two cars at $8,100 each, 2018 income), which our testimony cites through Civil Beat."
+    },
+    {
+      "id": "hawaii-pedestrian-deaths-five-year-change",
+      "says": "Change in Hawaiʻi's average yearly pedestrian deaths, 2014-2018 to 2019-2023",
+      "value": -1.5,
+      "unit": "pct",
+      "shown": "down 1.5 percent (26.8 to 26.4 deaths a year)",
+      "as_of": "2014-2018 vs 2019-2023",
+      "since": "2025-06",
+      "source": "Hawaiʻi Appleseed arithmetic from NHTSA, Traffic Safety Facts: Pedestrians, yearly state tables (FARS), 2014-2023 editions",
+      "url": "https://crashstats.nhtsa.dot.gov/",
+      "match": "pedestrian",
+      "status": "proposed",
+      "note": "Proposed, not confirmed: Claude's own arithmetic from NHTSA yearly counts (2014-18: 24, 25, 29, 14, 42; 2019-23: 36, 21, 25, 28, 22), read 2026-12-11. Our testimony cites a 26 percent rise from 2009-2013 to 2014-2018; NHTSA's counts give 17.5 percent for those periods, so the 26 percent could not be matched. Later years: 35 in 2024 (NHTSA), 34 in 2025 (GHSA, preliminary)."
+    },
+    {
+      "id": "hdot-cip-average-yearly",
+      "says": "Hawaiʻi's transportation capital improvement (CIP) budget, average per year over the past decade",
+      "value": 700000000,
+      "unit": "usd",
+      "shown": "$700 million",
+      "as_of": "about FY2015-FY2024",
+      "since": "2024-12",
+      "source": "Hawaiʻi Appleseed, Rethinking Roads: Funding Transportation for a Healthier Hawaiʻi, December 2024 (analysis of ground transportation projects in the state CIP budget, FY2019 to FY2024, $5.68 billion in all)",
+      "url": "https://hiappleseed.org/publications/rethinking-roads",
+      "match": "CIP|capital improvement",
+      "status": "proposed",
+      "note": "Checked by Claude against the report text, 2026-12-11 (p. 15): \"averaged around $700 million per year.\" The report gives no exact decade; FY25 alone was nearly $2.6 billion."
+    },
+    {
+      "id": "hdot-cip-vehicle-capacity-share",
+      "says": "Share of HDOT's state CIP ground transportation budget, FY2019 to FY2024, that went to projects that increase vehicle travel",
+      "value": 66.3,
+      "unit": "pct",
+      "shown": "66.3 percent",
+      "as_of": "FY2019-FY2024",
+      "since": "2024-12",
+      "source": "Hawaiʻi Appleseed, Rethinking Roads: Funding Transportation for a Healthier Hawaiʻi, December 2024 (analysis of ground transportation projects in the state CIP budget, FY2019 to FY2024, $5.68 billion in all)",
+      "url": "https://hiappleseed.org/publications/rethinking-roads",
+      "match": "vehicle (capacity|travel)",
+      "status": "proposed",
+      "note": "Checked by Claude against the report text, 2026-12-11 (p. 17 and Table 2). Hawaiʻi Appleseed's own analysis. Some later pieces round it to 66 percent."
+    },
+    {
+      "id": "hdot-cip-walk-bike-share",
+      "says": "Share of HDOT's state CIP ground transportation budget, FY2019 to FY2024, that went to projects that reduce vehicle travel (pedestrian and bicycle)",
+      "value": 1.5,
+      "unit": "pct",
+      "shown": "1.5 percent",
+      "as_of": "FY2019-FY2024",
+      "since": "2024-12",
+      "source": "Hawaiʻi Appleseed, Rethinking Roads: Funding Transportation for a Healthier Hawaiʻi, December 2024 (analysis of ground transportation projects in the state CIP budget, FY2019 to FY2024, $5.68 billion in all)",
+      "url": "https://hiappleseed.org/publications/rethinking-roads",
+      "match": "pedestrian|bicycl|biking|reduc\\w* vehicle travel",
+      "status": "proposed",
+      "note": "Checked by Claude against the report text, 2026-12-11 (p. 17). The report says the same budget gave nothing to transit; pieces that say \"pedestrian, bicycling, and transit\" overstate what the 1.5 percent covers."
+    }
+  ]
 }

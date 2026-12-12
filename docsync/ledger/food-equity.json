@@ -1,5 +1,36 @@
 {
   "area": "food-equity",
   "name": "Food Equity",
-  "facts": []
+  "facts": [
+    {
+      "id": "hawaii-households-food-insecure",
+      "says": "Share of Hawaiʻi households that were food insecure",
+      "value": 32,
+      "unit": "pct",
+      "shown": "32 percent",
+      "as_of": "2024-2025 survey",
+      "since": "2025-11",
+      "source": "Hawaiʻi Foodbank, The State of Food Insecurity in Hawaiʻi 2024-2025: Executive Summary, November 2025",
+      "url": "https://hawaiifoodbank.org/wp-content/uploads/2026/02/HFB.ExecutiveSummary2025_Web_EDIT_20260206.pdf",
+      "match": "food insecur",
+      "unless": "children|keiki",
+      "status": "proposed",
+      "note": "Checked by Claude against the executive summary PDF text, 2026-12-11: \"Thirty-two percent of Hawaiʻi households ... unchanged from 30% in 2023.\" Our writing rounds this to \"1 in 3\"; the 2023 survey (30 percent) is the source behind the 2024 uses. Households with children are a separate figure (34 percent in 2024-2025), which testimony has written as \"three in ten.\""
+    },
+    {
+      "id": "hawaii-snap-participants",
+      "says": "Hawaiʻi residents receiving SNAP benefits, average per month",
+      "value": 161300,
+      "unit": "count",
+      "shown": "161,300",
+      "as_of": "federal fiscal year 2025",
+      "since": "2026",
+      "source": "USDA Food and Nutrition Service SNAP participation data, FY2025 monthly average, as reported by USAFacts (updated November 14, 2026)",
+      "url": "https://usafacts.org/answers/how-many-people-receive-snap-benefits-in-the-us-every-month/state/hawaii",
+      "match": "SNAP",
+      "unless": "retailer|household",
+      "status": "proposed",
+      "note": "Proposed, not confirmed: the figure comes from USAFacts' summary of FNS data; FNS's own table was not opened (its file link returned 404). Our testimony says \"more than 160,000\"; one 2026 testimony used 157,000 (FNS, 2025) and 2024 testimony 130,000. Hawaiʻi DHS counted 168,947 individuals in September 2025 (a single month, not an average)."
+    }
+  ]
 }
