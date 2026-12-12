@@ -355,6 +355,7 @@ ids it returns:
 | `defaultStyles()` / `setDefaultStyle('text' \| 'box' \| 'shape' \| 'table', name \| null)` | the styles new text boxes, boxes, shapes and tables wear (`layout.defaultStyles`; editor-only, no published byte) |
 | `clearTransforms(id \| [ids])` | rotation, skew, flip and scale back to none; place and size kept |
 | `quickApplyItems(q?)` / `quickApply(q)` | Quick Apply: what ⌘↩ offers for the selection (styles, swatches, commands), best match first; apply the best match |
+| `textOnPath(id, {text, size?, font?, weight?, italic?, color?, tracking?, align?, at?, shift?, reverse?} \| null)` | words along a path, an ellipse or a line (a seal: one ellipse over the top, a second with `reverse: true` along the bottom); a partial object changes only what it names |
 | `shapeImage(id, {src, fit?, align?} \| null)` / `pasteInto(shapeId, pictureBoxId)` | a picture inside a closed shape, clipped to it; Paste Into moves a picture box's picture in and drops the box |
 | `stories()` | every slot and text box as markdown, page by page in reading order (the Story editor) |
 | `library()` / `saveToLibrary(name)` / `placeFromLibrary(name, {x, y}?)` / `dropFromLibrary(name)` | the library of reusable pieces, with the styles and swatches they wear |

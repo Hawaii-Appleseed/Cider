@@ -1300,8 +1300,21 @@ Google Doc import exist, and were never listed here.
     every Hawaiian word; the browser takes no custom dictionary from a page,
     so this would be a project word list checked by the engine and drawn
     as a quiet underline. Worth it only if the false flags get in the way.
-74. **Text on a path** (from 23): SVG `textPath` along a path shape. Rare
-    in reports.
+74. **Text on a path. — CLOSED 2026-12-11.** `textPath` on a path, an
+    ellipse or a line: `{text, size (px), font, weight, italic, color,
+    tracking, align: start|middle|end, at (0–100 along the outline), shift
+    (inches off the line), reverse}`, set by SVG `<textPath>`, so the words
+    are real text (selectable, read aloud, sharp in a PDF) and the face they
+    name is fetched with the page. An ellipse's outline starts at its lowest
+    point and runs clockwise, so the default is centred over the top;
+    `reverse` centres the words along the bottom, reading left to right — a
+    seal is two ellipses. The shape draws as one group (its outline, the line,
+    the words), moved by transform like a picture shape. Right-click ▸ Add
+    text on the path…; pilot `textOnPath(id, {…} | null)`, a partial object
+    changing only what it names. Refused: any other kind (flatten it to a
+    path first), a shape holding a picture, a size under the legibility
+    floor. Not done: typing on the path in place (the words are set in the
+    dialog), and several lines.
 
 ### Not worth doing here, and why
 

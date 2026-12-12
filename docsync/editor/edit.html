@@ -5511,6 +5511,35 @@ function layerMenu(d, el, e) {
       closeMenu(d);
       pathPointEdit(d, one, d.querySelector(`[data-shape="${CSS.escape(id)}"]`));
     });
+    // Words along the shape (INDESIGN_PARITY 74).
+    if (one && TEXT_PATH_KINDS.includes(one.kind) && !one.image && !isLocked(id) && !masterItemOf(id))
+      item(one.textPath ? 'Text on the path…' : 'Add text on the path…', async () => {
+        closeMenu(d);
+        const t = one.textPath || {};
+        const got = await dsForm('Text on the path', [
+          { name: 'text', type: 'text', label: 'The words', value: t.text || '', placeholder: 'HAWAIʻI APPLESEED' },
+          { name: 'size', type: 'text', label: 'Size, px', value: String(t.size || 18) },
+          { name: 'color', type: 'text', label: 'Colour (hex)', value: t.color || '#1A1A1A' },
+          { name: 'align', type: 'select', label: 'Where the words sit', value: t.align || 'middle',
+            options: [{ value: 'middle', label: 'Centred' }, { value: 'start', label: 'From the start' }, { value: 'end', label: 'Up to the end' }] },
+          { name: 'reverse', type: 'select', label: 'Direction', value: t.reverse ? 'yes' : 'no',
+            options: [{ value: 'no', label: one.kind === 'ellipse' ? 'Over the top' : 'As drawn' },
+                      { value: 'yes', label: one.kind === 'ellipse' ? 'Along the bottom' : 'The other way' }] },
+          { name: 'font', type: 'select', label: 'Font', value: t.font || '', more: true,
+            options: [{ value: '', label: "The page's own" }, ...Object.keys(fonts || {}).sort().map(f => ({ value: f, label: f }))] },
+          { name: 'weight', type: 'text', label: 'Weight (400 regular, 700 bold)', value: t.weight ? String(t.weight) : '', more: true },
+          { name: 'tracking', type: 'text', label: 'Letter spacing, px', value: t.tracking ? String(t.tracking) : '', more: true },
+          { name: 'at', type: 'text', label: 'Place along the outline, 0–100 (blank = default)', value: t.at != null ? String(t.at) : '', more: true },
+          { name: 'shift', type: 'text', label: 'Lift off the line, inches', value: t.shift ? String(t.shift) : '', more: true },
+        ], { okLabel: 'Apply', moreLabel: 'Font, spacing and place' });
+        if (got == null) return;
+        const n = v => String(v).trim() === '' ? null : +v;
+        const tp = !got.text.trim() ? null : { text: got.text, size: n(got.size), color: got.color.trim() || null,
+          align: got.align, reverse: got.reverse === 'yes', font: got.font || null, weight: n(got.weight),
+          tracking: n(got.tracking), at: n(got.at), shift: n(got.shift) };
+        const r = await uiVerb('textOnPath', id, tp);
+        if (r) tell(tp ? 'words set along the shape' : 'words taken off the shape');
+      });
     // A picture inside the shape (INDESIGN_PARITY 58, Paste Into).
     if (one && shapeTakesImage(one)) {
       const pic = [...selIds].map(i => boxPictureSrc(i) && i).find(Boolean);
@@ -20916,6 +20945,43 @@ function _shapeImageApply(id, im) {
   else delete sh.image;
   return { id, image: sh.image || null };
 }
+// Text on a path (INDESIGN_PARITY 74). layout.py's TEXT_PATH_KINDS / _check_text_path.
+const TEXT_PATH_KINDS = ['path', 'ellipse', 'line'];
+const TEXT_PATH_KEYS = ['text', 'size', 'font', 'weight', 'italic', 'color', 'tracking', 'align', 'at', 'shift', 'reverse'];
+function _textPathValidate(id, tp) {
+  const sh = shapeOf(id);
+  if (!sh) return { ok: false, error: `no shape '${id}'` };
+  if (tp == null) return { ok: true };
+  if (!TEXT_PATH_KINDS.includes(sh.kind)) return { ok: false, error: `words run along a path, an ellipse or a line — '${id}' is a ${sh.kind}; flatten(id) makes it a path first` };
+  if (sh.image) return { ok: false, error: `'${id}' holds a picture — a shape holds a picture or carries words along it, not both` };
+  if (typeof tp !== 'object' || Array.isArray(tp)) return { ok: false, error: 'textOnPath(id, {text, size, font, weight, italic, color, tracking, align, at, shift, reverse} | null)' };
+  const t = { ...(sh.textPath || {}), ...tp };
+  const bad = Object.keys(tp).filter(k => !TEXT_PATH_KEYS.includes(k));
+  if (bad.length) return { ok: false, error: `unknown ${bad.join(', ')} — ${TEXT_PATH_KEYS.join(', ')}` };
+  if (typeof t.text !== 'string' || !t.text.trim()) return { ok: false, error: 'text: the words to set along the shape' };
+  if (t.text.length > 400 || /\n/.test(t.text)) return { ok: false, error: 'text: one line, up to 400 characters' };
+  const num = (k, lo, hi, what) => t[k] == null || (typeof t[k] === 'number' && t[k] >= lo && t[k] <= hi) ? null : `${k}: ${what}, ${lo} to ${hi}`;
+  const e = num('size', 10.5, 400, 'px') || num('at', 0, 100, 'a place along the outline') || num('shift', -2, 2, 'inches off the line')
+    || num('tracking', -5, 40, 'px between the letters');
+  if (e) return { ok: false, error: e };
+  if (t.font != null && !(fonts && fonts[t.font])) return { ok: false, error: `font: '${t.font}' is not a font this report can load` };
+  if (t.weight != null && !(t.font ? (fonts[t.font] || []).includes(t.weight) : [100, 200, 300, 400, 500, 600, 700, 800, 900].includes(t.weight)))
+    return { ok: false, error: t.font ? `weight: ${t.font} has ${fonts[t.font].join(', ')}` : 'weight: 100 to 900 in hundreds' };
+  if (t.color != null && !/^#[0-9a-fA-F]{3,8}$/.test(t.color)) return { ok: false, error: 'color: a hex colour' };
+  if (t.align != null && !['start', 'middle', 'end'].includes(t.align)) return { ok: false, error: 'align: start, middle or end' };
+  for (const k of ['italic', 'reverse']) if (t[k] != null && typeof t[k] !== 'boolean') return { ok: false, error: `${k}: true or false` };
+  return { ok: true };
+}
+function _textPathApply(id, tp) {
+  const sh = shapeOf(id);
+  if (tp == null) { delete sh.textPath; return { id, textPath: null }; }
+  const t = { ...(sh.textPath || {}), ...tp };
+  // Only what was said: a default written down is a default that cannot change.
+  Object.keys(t).forEach(k => { if (t[k] == null || t[k] === false || (k === 'align' && t[k] === 'middle')) delete t[k]; });
+  t.text = t.text.trim();
+  sh.textPath = t;
+  return { id, textPath: clone(t) };
+}
 /** Paste Into: the picture box's picture goes inside the shape, and the box
  *  goes — one object, as InDesign leaves it. */
 function _pasteIntoApply(shapeId, boxId) {
@@ -24698,7 +24764,11 @@ function paintShape(d, id) {
   const sh = shapeOf(id);
   const node = d.querySelector(`[data-shape="${id}"]`);
   if (!sh || !node) return;
-  if (sh.kind === 'rect' || sh.kind === 'icon' || sh.kind === 'qr' || sh.kind === 'spacer') {
+  // A shape drawn as a group at absolute inches (a picture inside it, words
+  // along it) has no box attributes of its own, whatever its kind: it moves
+  // by transform from where the renderer drew it, as a chart does.
+  const grouped = node.tagName.toLowerCase() === 'g' && node.dataset.ox !== undefined;
+  if (!grouped && (sh.kind === 'rect' || sh.kind === 'icon' || sh.kind === 'qr' || sh.kind === 'spacer')) {
     // An icon is a nested <svg> and reads the same box attributes a rect
     // does. It used to fall through to the line branch below, which set
     // x1/y1/x2/y2 — attributes a nested svg ignores — so a dragged icon
@@ -24707,10 +24777,10 @@ function paintShape(d, id) {
     node.setAttribute('x', sh.x); node.setAttribute('y', sh.y);
     node.setAttribute('width', sh.w); node.setAttribute('height', sh.h);
     if (sh.kind === 'spacer') labelSpacer(d, sh, node);
-  } else if (sh.kind === 'ellipse') {
+  } else if (!grouped && sh.kind === 'ellipse') {
     node.setAttribute('cx', sh.x + sh.w / 2); node.setAttribute('cy', sh.y + sh.h / 2);
     node.setAttribute('rx', sh.w / 2); node.setAttribute('ry', sh.h / 2);
-  } else if (['chart', 'path', 'compound', 'polygon', 'star'].includes(sh.kind)
+  } else if (grouped || ['chart', 'path', 'compound', 'polygon', 'star'].includes(sh.kind)
              || (sh.kind === 'rect' && ['bevel', 'inset'].includes(sh.corner))) {
     // Same trap the icon branch above documents, one kind further on: a chart
     // is a <g> of many elements drawn at absolute inch coordinates, so there
@@ -36911,6 +36981,9 @@ const PILOT_BATCH_VERBS = {
       if (im.align != null && !['center', 'top', 'bottom', 'left', 'right'].includes(im.align)) return { ok: false, error: 'align: center, top, bottom, left or right' };
       return { ok: true };
     }, apply: (id, im) => _shapeImageApply(id, im) },
+  // Text on a path (74): textOnPath(id, {text, size, …} | null) sets words
+  // along a path, an ellipse or a line; a partial object changes only what it names.
+  textOnPath: { validate: (id, tp) => _textPathValidate(id, tp), apply: (id, tp) => _textPathApply(id, tp) },
   pasteInto: { validate: (sid, bid) => !shapeTakesImage(shapeOf(sid)) ? { ok: false, error: `'${sid}' is not a closed shape` }
       : !boxPictureSrc(bid) ? { ok: false, error: `'${bid}' is not a picture box (a text box holding one picture)` } : { ok: true },
     apply: (sid, bid) => _pasteIntoApply(sid, bid) },
@@ -37343,6 +37416,7 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
                           ...(sh.points.length > 200 ? { morePoints: sh.points.length - 200 } : {}),
                           // Further outlines (holes, islands): setPath's set reaches one with ring: 1…
                           ...(sh.rings ? { rings: pathRingsInches(sh).map(r => r.slice(0, 60)) } : {}) } } : {}),
+          ...(sh && sh.textPath ? { textPath: clone(sh.textPath) } : {}),
           ..._pilotLook(id, el, storeOf(id)),
         });
       });
@@ -38120,6 +38194,13 @@ window.docsync = Object.assign(window.docsync || {}, { api: {
    *  pasteInto(shapeId, pictureBoxId) — Paste Into, the box goes. */
   async shapeImage(id, im) { return _pilotOne('shapeImage', [id, im ?? null]); },
   async pasteInto(sid, bid) { return _pilotOne('pasteInto', [sid, bid]); },
+  /** Text on a path (74): textOnPath(id, {text, size (px), font, weight,
+   *  italic, color, tracking, align: start|middle|end, at (0–100 along the
+   *  outline), shift (inches off the line), reverse} | null) — words along a
+   *  path, an ellipse or a line. An ellipse's default is centred over the
+   *  top; reverse: true centres them along the bottom, reading left to
+   *  right. A partial object changes only what it names; null takes them off. */
+  async textOnPath(id, tp) { return _pilotOne('textOnPath', [id, tp ?? null]); },
   /** fade(id, {angle, from, to} | null) — InDesign's gradient feather: opaque
    *  up to `from`, clear by `to` (0..1 along `angle`, 180 = toward the
    *  bottom). A text box, a table or a placed piece. */

@@ -4634,7 +4634,7 @@ check_eq("a line break alone needs no CSS",
          BREAK_CSS in _layout({"boxes": [_tf(id="a", md="x{break:line}y")]}).layer(1), False)
 
 # --- the older open items (INDESIGN_PARITY 5, 7, 8, 9, 11, 23) ---------------
-from docsync.layout import (BLEED_JS, GRID_JS, path_d, part_d,                # noqa: E402
+from docsync.layout import (BLEED_JS, GRID_JS, path_d, part_d, text_path_d,                # noqa: E402
                             anchor_attrs)
 
 check_eq("contour wrap rides as data-wrap-shape; a box wrap says nothing new",
@@ -4696,6 +4696,28 @@ check_eq("a path's further outlines are drawn closed after it, in the same box",
 check_eq("a path's rings are lists of points",
          "rings" in _layout_error({"shapes": [{"id": "p", "page": 1, "kind": "path", "x": 1, "y": 1, "w": 1, "h": 1,
                                                "points": [{"x": 0, "y": 0}, {"x": 1, "y": 1}], "rings": [[{"x": 0}]]}]}), True)
+_tp = {"id": "seal", "page": 1, "kind": "ellipse", "x": 1, "y": 1, "w": 2, "h": 2, "fill": "none",
+       "textPath": {"text": "A & B", "size": 24, "font": "Lora", "weight": 700}}
+_tpl = _layout({"shapes": [_tp]})
+_tps = _tpl._shape(_tp)
+check_eq("words along an ellipse: one group, the line from its lowest point clockwise, the words centred over the top",
+         (_tps.startswith("<g data-ox="), 'data-shape="seal"' in _tps, _tps.count("data-shape="),
+          'd="M2.0 3.0A1.0 1.0 0 1 1 2.0 1.0A1.0 1.0 0 1 1 2.0 3.0"' in _tps,
+          'startOffset="50%">A &amp; B</textPath>' in _tps, 'font-size="0.2500"' in _tps),
+         (True, True, 1, True, True, True))
+check_eq("reversed, the line runs the other way from the top",
+         text_path_d(dict(_tp, textPath={"text": "x", "reverse": True}), 1, 1, 2, 2),
+         "M2.0 1.0A1.0 1.0 0 1 0 2.0 3.0A1.0 1.0 0 1 0 2.0 1.0")
+check_eq("a reversed pen path swaps each point's handles",
+         text_path_d({"kind": "path", "points": [{"x": 0, "y": 0, "out": [0.2, 0]}, {"x": 1, "y": 1}],
+                      "textPath": {"text": "x", "reverse": True}}, 0, 0, 1, 1),
+         "M1.0 1.0C1.0 1.0 0.2 0.0 0.0 0.0")
+check_eq("the face the words name is fetched", "Lora:wght@700" in _tpl.font_link(), True)
+check_eq("words run along a path, an ellipse or a line only; under the legibility floor is refused",
+         ("convert this shape" in _layout_error({"shapes": [dict(_tp, kind="rect")]}),
+          "outside" in _layout_error({"shapes": [dict(_tp, textPath={"text": "x", "size": 6})]}),
+          "unknown" in _layout_error({"shapes": [dict(_tp, textPath={"text": "x", "colour": "#000"})]})),
+         (True, True, True))
 check_eq("a Pathfinder part is path data in its own box",
          part_d({"kind": "rect", "x": 0.5, "y": 0, "w": 0.5, "h": 1}, 0, 0, 2, 2), "M1.0 0.0H2.0V2.0H1.0Z")
 _cmp = {"id": "c", "page": 1, "kind": "compound", "x": 1, "y": 1, "w": 2, "h": 2,
