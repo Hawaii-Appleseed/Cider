@@ -1523,6 +1523,7 @@ function dragUnlisten(d, move, up) {
 
 //@include parts/dialogs.js
 //@include parts/facts.js
+//@include parts/ask-claude.js
 //@include parts/swatches.js
 // --- the engine's files, speculated from the manifest last seen --------------
 // The manifest names the engine's files, and the manifest arrives behind the
@@ -3398,6 +3399,7 @@ function textMenu(d, host, e) {
     spellPassUntil = Date.now() + 15000;
     tell('right-click the underlined word again for spelling suggestions (or hold Shift and right-click any time)');
   }).title = 'The browser’s own corrections for an underlined word';
+  item('Ask Claude…', () => askClaude({ host })).title = 'Hand these words to Claude with a request';
   const openBox = !host.dataset.slot && boxOf(host.dataset.el || '');
   if (openBox && !masterItemOf('text.' + openBox.id)) {
     sep();
@@ -5833,6 +5835,12 @@ function layerMenu(d, el, e) {
         delete layout.positions[id];
       });
     });
+  }
+  // Hand this to Claude: the object, or the page a surface right-click names.
+  {
+    const sep = d.createElement('div'); sep.className = 'ds-menu-sep'; m.appendChild(sep);
+    item(surface ? 'Ask Claude about this page…' : 'Ask Claude…',
+      () => askClaude(surface ? { pageEl: el } : { id }));
   }
   d.body.appendChild(m); menuUp(true, d, m);
 }
@@ -15139,6 +15147,7 @@ const palRows = () => {
     { id: 'chart-line', cat: 'Data', name: 'Line chart', desc: 'A trend over time', icon: { p: P_CHART }, run: () => addChartOfType('line'), kw: 'graph' },
     { id: 'table', cat: 'Data', name: 'Table', desc: 'Three by three, add rows after', icon: { p: '<rect x="1.5" y="2" width="11" height="10" rx="1"/><path d="M1.5 5.5h11M1.5 9h11M5.5 2v10"/>' }, run: () => $('table').onclick(), kw: 'grid' },
     // Images
+    { id: 'ask-claude', cat: 'Claude', name: 'Ask Claude…', desc: 'Hand the selection, or this page, to Claude with a request', icon: { p: '<path d="M7 1.5v11M1.5 7h11M3.1 3.1l7.8 7.8M10.9 3.1l-7.8 7.8"/>' }, run: () => askClaude(), kw: 'ai help assistant rewrite shorten check' },
     { id: 'ar-img', cat: 'Image', name: 'Upload image', desc: 'From your computer', icon: { p: '<path d="M7 9.5V3M4.5 5.2L7 2.7l2.5 2.5M2.5 10.5V12h9v-1.5"/>' }, run: () => startImageUpload(), kw: 'picture photo logo' },
   ];
   // The fact ledger: a box holding the fact, which follows the ledger. In
@@ -15155,8 +15164,8 @@ const palRows = () => {
   return rows;
 };
 const PAL_SUGGESTED = ['text-plain', 'shape-rect', 'chart', 'table', 'ar-img'];
-const PAL_CATS = [['', 'All'], ['Text', 'Text'], ['Shape', 'Shapes'], ['Icon', 'Icons'], ['Data', 'Charts and tables'], ['Fact', 'Facts'], ['Image', 'Images']];
-const PAL_HEADS = { Text: 'Text', Shape: 'Shapes', Icon: 'Icons', Data: 'Charts and tables', Fact: 'Facts', Image: 'Images' };
+const PAL_CATS = [['', 'All'], ['Text', 'Text'], ['Shape', 'Shapes'], ['Icon', 'Icons'], ['Data', 'Charts and tables'], ['Fact', 'Facts'], ['Image', 'Images'], ['Claude', 'Claude']];
+const PAL_HEADS = { Text: 'Text', Shape: 'Shapes', Icon: 'Icons', Data: 'Charts and tables', Fact: 'Facts', Image: 'Images', Claude: 'Claude' };
 const palSvg = ic => `<svg viewBox="${ic.vb || '0 0 14 14'}"${ic.art ? ' class="art"' : ''}>${ic.p}</svg>`;
 const palEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const STAR_SVG = '<svg viewBox="0 0 14 14"><path d="M7 1.6l1.7 3.4 3.8.55-2.75 2.68.65 3.77L7 10.22 3.6 12l.65-3.77L1.5 5.55l3.8-.55z"/></svg>';
@@ -33109,6 +33118,9 @@ function hubQuoteRange(d, el, quote) {
 // selected, so the arrange strip is already pointed at the thing they were
 // asking to move. Once, on the first paint that has the element.
 let hubSlotLink = new URLSearchParams(location.search).get('slot') || null;
+// `el=`: the same for an object with no words of its own (a chart, a shape),
+// which Ask Claude's link names by its element id.
+let hubElLink = hubSlotLink ? null : new URLSearchParams(location.search).get('el') || null;
 const SLOT_LINK_CSS = `
   @keyframes ds-slotlink-fade { from { box-shadow: 0 0 0 3px rgba(76,145,130,.85), 0 0 0 9px rgba(76,145,130,.22); }
                                 to   { box-shadow: 0 0 0 3px rgba(76,145,130,0), 0 0 0 9px rgba(76,145,130,0); } }
@@ -33116,11 +33128,14 @@ const SLOT_LINK_CSS = `
   @media (prefers-reduced-motion: reduce) { .ds-slotlink { animation: none; box-shadow: 0 0 0 3px rgba(76,145,130,.85); } }
 `;
 function hubSlotFocus(d) {
-  if (!hubSlotLink || !d || !d.body) return;
+  if (!(hubSlotLink || hubElLink) || !d || !d.body) return;
   let el;
-  try { el = d.querySelector(`[data-slot="${CSS.escape(hubSlotLink)}"]`); } catch (e) { el = null; }
+  try {
+    el = hubSlotLink ? d.querySelector(`[data-slot="${CSS.escape(hubSlotLink)}"]`)
+      : d.querySelector(`[data-el="${CSS.escape(hubElLink)}"], [data-shape="${CSS.escape(hubElLink)}"]`);
+  } catch (e) { el = null; }
   if (!el) return;              // not painted yet — the next wire() tries again
-  hubSlotLink = null;
+  hubSlotLink = null; hubElLink = null;
   if (!d.getElementById('ds-slotlink-css')) {
     const st = d.createElement('style'); st.id = 'ds-slotlink-css'; st.textContent = SLOT_LINK_CSS;
     d.head.appendChild(st);
@@ -33128,7 +33143,7 @@ function hubSlotFocus(d) {
   // The slot is the text; the movable thing is its element host. Select that
   // where there is one, so the strip opens on what a drag would move.
   const host = el.closest('[data-el]');
-  const id = host && host.getAttribute('data-el');
+  const id = el.getAttribute('data-shape') || (host && host.getAttribute('data-el'));
   if (id) {
     setSel(d, [id]);
     if (typeof arrangeBar === 'function') arrangeBar(d);

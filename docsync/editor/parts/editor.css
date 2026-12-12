@@ -2747,3 +2747,16 @@
     .cmt.active { animation:none; }
     #stat, #present-hint { transition:none; }
   }
+
+/* Ask Claude… (parts/ask-claude.js) */
+.dsdlg.ask-claude { width:min(460px, 92vw); }
+.ask-claude .ask-q { font:14px system-ui; padding:8px 10px; border:1px solid var(--edge); border-radius:var(--r-ctl);
+  resize:vertical; min-height:64px; color:var(--ink); }
+.ask-claude .ask-q:focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
+.ask-starters { display:flex; flex-wrap:wrap; gap:6px; }
+.ask-starters button { font:500 12.5px system-ui; padding:5px 10px; border-radius:999px; cursor:pointer;
+  border:1px solid var(--edge); background:#fff; color:var(--ink); }
+.ask-starters button:hover { border-color:var(--sage); background:var(--hover); }
+.ask-starters button:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+.ask-note { font:12.5px/1.45 system-ui; color:#55635C; margin:0; }
+.dsdlg-btns button:disabled { opacity:.5; cursor:default; }
