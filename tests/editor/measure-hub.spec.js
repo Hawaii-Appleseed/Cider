@@ -63,12 +63,29 @@ function copyHub(src) {
   return dir;
 }
 
-async function call(name, args) {
-  const r = await fetch(`${HUB}/api/mcp`, {
-    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+/** One connector call on a connection of its own. A headless call takes about
+ *  as long as `wrangler pages dev` keeps an idle socket, so a request sent on
+ *  a kept-alive one (fetch's way) now and then went out on a socket the hub
+ *  had just closed and failed with "other side closed" - whichever test came
+ *  next, a different one each run. */
+function mcp(name, args) {
+  const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } });
+  return new Promise((resolve, reject) => {
+    const req = require('http').request(`${HUB}/api/mcp`, {
+      method: 'POST', agent: false,
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, 'content-length': Buffer.byteLength(body), connection: 'close' },
+    }, res => {
+      const bits = [];
+      res.on('data', b => bits.push(b));
+      res.on('end', () => { try { resolve(JSON.parse(Buffer.concat(bits).toString())); } catch (e) { reject(e); } });
+      res.on('error', reject);
+    });
+    req.on('error', reject);
+    req.end(body);
   });
-  const j = await r.json();
+}
+async function call(name, args) {
+  const j = await mcp(name, args);
   if (!j.result) throw new Error(`${name}: ${JSON.stringify(j)}`);
   return j.result.structuredContent;
 }
@@ -150,21 +167,8 @@ test('check_report with nobody in answers from the headless editor', async () =>
 /** A PNG's pixel size, read from its header. */
 const pngSize = b64 => { const b = Buffer.from(b64, 'base64'); return { sig: b.subarray(1, 4).toString(), w: b.readUInt32BE(16), h: b.readUInt32BE(20) }; };
 
-/** snapshot_report, whole answer (the picture is its own content block).
- *  Read-only, so a call the local hub dropped is simply asked again: each
- *  takes about as long as `wrangler pages dev` keeps an idle socket, and the
- *  next request now and then goes out on one it has just closed. */
-async function snapshot(args) {
-  for (let n = 0; ; n++) {
-    try {
-      const res = await fetch(`${HUB}/api/mcp`, {
-        method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'snapshot_report', arguments: { id: PROJECT, ...args } } }),
-      });
-      return (await res.json()).result;
-    } catch (e) { if (n || !/fetch failed/.test(String(e.message))) throw e; }
-  }
-}
+/** snapshot_report, whole answer (the picture is its own content block). */
+const snapshot = async args => (await mcp('snapshot_report', { id: PROJECT, ...args })).result;
 
 test('snapshot_report: a picture of a region, drawn by the headless editor at the scale asked', async () => {
   const seen = await call('read_report', { id: PROJECT, measure: true });
