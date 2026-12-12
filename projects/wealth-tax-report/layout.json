@@ -418,7 +418,7 @@
       "y": 0.7,
       "w": 7.1,
       "z": 2,
-      "md": "On the other hand, Hawaiʻi’s wealthier residents are faring better than ever. The number of millionaires living in Hawaiʻi has increased rapidly, especially after the pandemic. There are now 81,814 millionaires statewide—nearly triple the number in 2010—holding a combined $292.7 billion in wealth. Many of these households are millionaires mostly on paper, since a paid-off home in Hawaiʻi can be worth $1 million on its own, which is why the tax proposed in this report would apply only to wealth above $50 million.",
+      "md": "On the other hand, Hawaiʻi’s wealthier residents are faring better than ever. The number of millionaires living in Hawaiʻi has increased rapidly, especially after the pandemic. There are now {fact:millionaires-count} millionaires statewide—nearly triple the number in 2010—holding a combined $292.7 billion in wealth. Many of these households are millionaires mostly on paper, since a paid-off home in Hawaiʻi can be worth $1 million on its own, which is why the tax proposed in this report would apply only to wealth above $50 million.",
       "style": {
         "font": "Source Sans 3",
         "size": 15,
@@ -465,7 +465,7 @@
       "y": 0.7,
       "w": 7.1,
       "z": 2,
-      "md": "In addition, Hawaiʻi’s tax code carves out generous breaks and exemptions for the wealthy. Capital gains are an excellent example: the state taxes the profits from selling assets (such as stocks, bonds, and real estate) at just 7.25 percent, compared to a (now) 13 percent top rate on income from regular work. About 77 percent of that capital gains income in Hawaiʻi goes to filers earning more than $400,000 a year, so the discount benefits people who are already wealthy.[^dotax-income-tax-stats-2023] Taxing investment income at the same rate as a regular paycheck would generate an estimated $128 million for the state, without affecting working families.[^census-forecaster-cap-gains]",
+      "md": "In addition, Hawaiʻi’s tax code carves out generous breaks and exemptions for the wealthy. Capital gains are an excellent example: the state taxes the profits from selling assets (such as stocks, bonds, and real estate) at just 7.25 percent, compared to a (now) {fact:top-income-tax-rate} top rate on income from regular work. About {fact:capgains-share-over-400k} of that capital gains income in Hawaiʻi goes to filers earning more than $400,000 a year, so the discount benefits people who are already wealthy.[^dotax-income-tax-stats-2023] Taxing investment income at the same rate as a regular paycheck would generate an estimated $128 million for the state, without affecting working families.[^census-forecaster-cap-gains]",
       "style": {
         "font": "Source Sans 3",
         "size": 15,
@@ -524,7 +524,7 @@
       "y": 1.95,
       "w": 7.1,
       "z": 2,
-      "md": "**ON PAPER,** the United States is home to one of the most progressive tax systems in the world. The U.S. federal income tax follows the principle that the more income an individual or household earns, the more they pay in federal taxes. The same logic applies to the 26 states in the country—plus Washington, D.C.—that levy their own progressive tax regimes on residents who live in their respective jurisdictions. This progressive tax system grants both state and federal governments the ability to pull together the resources necessary to fund the basic functions and policy objectives of an administration.[^fraser-progressivity]\n\nHowever, for more than 50 years, corporations and the wealthiest Americans have lobbied to wear down the progressivity of the U.S. tax system, and they have largely succeeded. The top marginal tax rate has fallen sharply, and progressivity tapers off at the very top of the wealth distribution. The ultra-wealthy manage to pay a lower effective tax rate than the average wage earner, and some miraculously avoid the income tax altogether, thereby exposing the hidden regressivity of the U.S. tax code.[^lord-madoff]\n\nThis is made possible by the fact that wealth is concentrated in the hands of a small minority. The rapid expansion in asset values in recent decades, and their continued appreciation, has allowed the ultra-wealthy to exploit the U.S. federal tax system to decrease their tax liabilities. The unearned income the ultra-wealthy receive from qualified dividends or long-term capital gains is taxed at a rate lower than ordinary earned income. Others avoid salaries and income taxes altogether by borrowing against the value of their assets. And when they eventually pass those assets to their heirs, the tax bill can disappear entirely: the cost basis resets to the asset’s value on the date of death, wiping out every dollar of gain that was built up over a lifetime. The Joint Committee on Taxation estimates this “stepped-up basis” rule alone will cost the federal government $72.5 billion in 2026.[^jct-stepped-up-basis]\n\nHawaiʻi’s tax code tells a similar story. The income tax cuts in Act 46 were projected to cost about $1.45 billion a year by 2031.[^dotax-itep-methods-note] Lawmakers recovered part of that cost with Act 24, which created a new 13 percent income tax bracket for millionaires, reduced tax credits for businesses, and boosted income tax rates on the top four brackets. However, even after that rollback, the remaining tax cuts are still expected to drain over $1 billion a year from Hawaiʻi’s budget by 2031.[^karacaovali-slides] A wealth tax could raise more revenue to offset this loss by directly taxing the assets of multi-millionaires.",
+      "md": "**ON PAPER,** the United States is home to one of the most progressive tax systems in the world. The U.S. federal income tax follows the principle that the more income an individual or household earns, the more they pay in federal taxes. The same logic applies to the 26 states in the country—plus Washington, D.C.—that levy their own progressive tax regimes on residents who live in their respective jurisdictions. This progressive tax system grants both state and federal governments the ability to pull together the resources necessary to fund the basic functions and policy objectives of an administration.[^fraser-progressivity]\n\nHowever, for more than 50 years, corporations and the wealthiest Americans have lobbied to wear down the progressivity of the U.S. tax system, and they have largely succeeded. The top marginal tax rate has fallen sharply, and progressivity tapers off at the very top of the wealth distribution. The ultra-wealthy manage to pay a lower effective tax rate than the average wage earner, and some miraculously avoid the income tax altogether, thereby exposing the hidden regressivity of the U.S. tax code.[^lord-madoff]\n\nThis is made possible by the fact that wealth is concentrated in the hands of a small minority. The rapid expansion in asset values in recent decades, and their continued appreciation, has allowed the ultra-wealthy to exploit the U.S. federal tax system to decrease their tax liabilities. The unearned income the ultra-wealthy receive from qualified dividends or long-term capital gains is taxed at a rate lower than ordinary earned income. Others avoid salaries and income taxes altogether by borrowing against the value of their assets. And when they eventually pass those assets to their heirs, the tax bill can disappear entirely: the cost basis resets to the asset’s value on the date of death, wiping out every dollar of gain that was built up over a lifetime. The Joint Committee on Taxation estimates this “stepped-up basis” rule alone will cost the federal government $72.5 billion in 2026.[^jct-stepped-up-basis]\n\nHawaiʻi’s tax code tells a similar story. The income tax cuts in Act 46 were projected to cost about $1.45 billion a year by 2031.[^dotax-itep-methods-note] Lawmakers recovered part of that cost with Act 24, which created a new {fact:top-income-tax-rate} income tax bracket for millionaires, reduced tax credits for businesses, and boosted income tax rates on the top four brackets. However, even after that rollback, the remaining tax cuts are still expected to drain over $1 billion a year from Hawaiʻi’s budget by 2031.[^karacaovali-slides] A wealth tax could raise more revenue to offset this loss by directly taxing the assets of multi-millionaires.",
       "style": {
         "font": "Source Sans 3",
         "size": 15,
@@ -757,7 +757,7 @@
       "y": 5.15,
       "w": 7.1,
       "z": 3,
-      "md": "Source: Hawaiʻi Appleseed analysis of Wealth-X/Altrata market-sizing data for Hawaiʻi (Nov. 9, 2025). Tiers are non-overlapping wealth bands covering all 81,814 millionaires in the data.",
+      "md": "Source: Hawaiʻi Appleseed analysis of Wealth-X/Altrata market-sizing data for Hawaiʻi (Nov. 9, 2025). Tiers are non-overlapping wealth bands covering all {fact:millionaires-count} millionaires in the data.",
       "style": {
         "font": "Source Sans 3",
         "size": 11,
@@ -774,7 +774,7 @@
       "y": 3.25,
       "w": 7.1,
       "z": 3,
-      "md": "**Figure 1.** Wealth held by Hawaiʻi’s 81,814 millionaires, measured against the annual state budget (2024)",
+      "md": "**Figure 1.** Wealth held by Hawaiʻi’s {fact:millionaires-count} millionaires, measured against the annual state budget (2024)",
       "style": {
         "font": "Barlow",
         "size": 15,
@@ -1265,5 +1265,10 @@
     "x": [
       8.01
     ]
+  },
+  "factsSeen": {
+    "millionaires-count": 81814,
+    "top-income-tax-rate": 13,
+    "capgains-share-over-400k": 77
   }
 }
