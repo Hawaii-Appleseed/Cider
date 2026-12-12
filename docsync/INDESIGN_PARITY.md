@@ -1369,9 +1369,22 @@ Google Doc import exist, and were never listed here.
     where an instance is and how big are its own. Pilot `defineSymbol(name,
     ids | null)`, `placeSymbol(name, {page, x, y, w?})`,
     `detachSymbol(id)`; right-click ▸ Make a symbol…, and the page's
-    right-click ▸ Place the symbol here. Not done: a symbol holding text
-    boxes or pictures (shapes only), and copies made by duplicate or step
-    and repeat are plain shapes, not instances.
+    right-click ▸ Place the symbol here. A symbol's parts are shapes, text
+    boxes and placed pictures (a text box's words are shared; its type size
+    does not scale with the instance). A copy of a WHOLE instance — by
+    duplicate, paste, step and repeat, or the ring and grid repeats — is an
+    instance too (`symCopied` notes each copy, `symAdopt` enrols the set);
+    a copy of part of one is a plain shape. A batch may define a symbol and
+    place it in the same call.
+    **Gradient handles on the canvas (2026-12-12).** One selected shape or
+    text box wearing a gradient shows its line on the page: a round handle
+    past the last stop turns the angle (Shift: steps of 15°), a dot per
+    stop slides along the line. Painted in place while it moves, one undo
+    step and one render on release (`gradHandlesPaint`, `gradHandlesWire`).
+    A radial gradient shows its stops on a radius. Colours are still
+    changed in the fill menu. Outline stroke's round caps are circles
+    united onto each end (the add-on's own cap notched an anticlockwise
+    line).
 
 ### Not worth doing here, and why
 
