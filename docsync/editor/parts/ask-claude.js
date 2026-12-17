@@ -3,9 +3,10 @@
 // writes a prompt that points Claude's Cider connector at ONE thing — the
 // report's id and name, the page, the element id or slot key, a link that
 // opens the editor on it — plus the person's request, and hands it over:
-// copied to the clipboard and opened in claude.ai (`/new?q=`). The prompt
-// carries ids and the request ONLY, never the report's words: it travels in a
-// URL, and the connector reads the words itself.
+// copied to the clipboard, and opened in the Claude app with the box filled in
+// or in a new chat on claude.ai to paste into. The prompt carries ids and the
+// request ONLY, never the report's words: it travels in a URL, and the
+// connector reads the words itself.
 //
 // Staff should not have to say "the third box on page 4"; the selection says it.
 
@@ -134,10 +135,11 @@ function askPrompt(request, t = askTarget(), rep = askReport()) {
 /** Where the prompt goes. The Claude app's link is the documented one
  *  (support.claude.com, "Open Claude Desktop with a link": claude://claude.ai/new?q=
  *  fills the box and sends nothing, ~14,000 characters at most). claude.ai's own
- *  `/new?q=` is not documented and has been reported to stop filling the box,
- *  so the web route also puts the request on the clipboard. */
+ *  `/new?q=` SENDS the message as the page loads (seen 2026-12-16: Claude was
+ *  already reading the report before anyone looked), so the web route opens an
+ *  empty chat and the person pastes the request from the clipboard. */
 const askClaudeUrl = (prompt, via = 'web') =>
-  (via === 'app' ? 'claude://claude.ai/new?q=' : 'https://claude.ai/new?q=') + encodeURIComponent(prompt);
+  via === 'app' ? 'claude://claude.ai/new?q=' + encodeURIComponent(prompt) : 'https://claude.ai/new';
 
 /** Opens one of those addresses while the click still counts as the person's.
  *  A claude:// link goes through an anchor (a pop-up window would be left
@@ -188,6 +190,9 @@ function askClaude(hint = {}) {
         : 'Claude will use the Cider connector to make the change here. It gets the report’s name and where this is, not its words.')
       : 'This report is on your computer. Claude’s Cider connector reaches reports on the staff hub only, so Claude will tell you what to change instead.';
     form.appendChild(note);
+    const how = document.createElement('p'); how.className = 'ask-note ask-how';
+    how.textContent = 'The Claude app opens with the request typed in. claude.ai opens an empty chat: the request is on your clipboard, so paste it (⌘V).';
+    form.appendChild(how);
     const btns = document.createElement('div'); btns.className = 'dsdlg-btns';
     const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'dsdlg-cancel'; cancel.textContent = 'Cancel';
     const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'ask-copy'; copy.textContent = 'Copy prompt';
@@ -198,7 +203,7 @@ function askClaude(hint = {}) {
       b.className = 'ask-go' + (v === via ? ' dsdlg-ok' : ''); b.dataset.via = v;
       b.textContent = v === 'app' ? 'Open in the Claude app' : 'Open claude.ai';
       b.title = v === 'app' ? 'Opens a new chat in the Claude desktop app with the request filled in (it is on your clipboard too)'
-        : 'Opens claude.ai in a new tab; the request is on your clipboard to paste if the box there is empty';
+        : 'Opens a new chat on claude.ai in a new tab and copies the request: paste it into the message box (⌘V)';
       return b;
     };
     const app = mk('app'), web = mk('web');
@@ -226,7 +231,9 @@ function askClaude(hint = {}) {
       const copied = await askCopy(p);
       tell(v === 'app'
         ? 'opening the Claude app' + (copied ? ' — the request is on your clipboard too. Nothing opened? Try Open claude.ai' : '')
-        : 'opened claude.ai in a new tab' + (copied ? ' — the request is on your clipboard too, if the box there is empty' : ''));
+        : copied ? 'opened claude.ai — the request is on your clipboard: paste it into the message box (⌘V)'
+          : 'opened claude.ai, but the request could not be copied: come back and use Copy prompt',
+        v === 'web' && !copied ? { kind: 'error' } : undefined);
       done('opened');
     };
     app.addEventListener('click', e => { e.preventDefault(); send('app'); });
