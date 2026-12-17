@@ -101,6 +101,15 @@ test.describe('Ask Claude', () => {
     await expect(dlg.locator('.dsdlg-title')).toHaveText('Ask Claude about this chart');
     await expect(dlg.locator('.ask-starters button', { hasText: 'Try a different chart type' })).toHaveCount(1);
     await expect(dlg.locator('.ask-starters button', { hasText: 'Write a description for screen readers' })).toHaveCount(1);
+    // four buttons, each label on one line, all in one row (they wrapped at 460px)
+    const boxes = await dlg.locator('.dsdlg-btns button').evaluateAll(bs => bs.map(b => {
+      const cs = getComputedStyle(b), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.25;
+      return { top: Math.round(b.getBoundingClientRect().top),
+        lines: Math.round((b.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) / lh) };
+    }));
+    expect(boxes).toHaveLength(4);
+    expect(new Set(boxes.map(b => b.top)).size).toBe(1);
+    expect(boxes.every(b => b.lines <= 1), JSON.stringify(boxes)).toBe(true);
     const prompt = await send(page, { starter: 'Try a different chart type' });
     expect(prompt).toContain('the chart with element id `' + id + '`');
     expect(prompt).toContain('Where: page 3,');

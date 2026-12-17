@@ -2749,7 +2749,8 @@
   }
 
 /* Ask Claude… (parts/ask-claude.js) */
-.dsdlg.ask-claude { width:min(460px, 92vw); }
+.dsdlg.ask-claude { width:min(560px, 92vw); }
+.ask-claude .dsdlg-btns button { white-space:nowrap; }
 .ask-claude .ask-q { font:14px system-ui; padding:8px 10px; border:1px solid var(--edge); border-radius:var(--r-ctl);
   resize:vertical; min-height:64px; color:var(--ink); }
 .ask-claude .ask-q:focus-visible { outline:2px solid var(--focus); outline-offset:1px; }
