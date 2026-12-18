@@ -85,6 +85,8 @@ export class PrimerRoom extends YServer {
    *                   editor in the room to apply, and wait for its answer
    *   POST …/ask      {what:'inventory', timeout?} — ask ONE editor about the
    *                   page it has rendered: where each slot sits, what is cut
+   *   POST …/notify   {what:'comments', by?, ids?, action?} — tell every
+   *                   editor here the comments changed, so they refetch
    *   GET  …/files    the document AS FILES: {content, layout, baseSha, …} —
    *                   what the room holds, which is the truth whenever it is
    *                   seeded (the store only ever holds what a room saved)
@@ -165,6 +167,22 @@ export class PrimerRoom extends YServer {
       ]);
       this.#pilots.delete(id);
       return Response.json({ ...r, via: who[0].state?.login ?? null, connections: all.length });
+    }
+    if (request.method === 'POST' && url.pathname.endsWith('/notify')) {
+      // The hub saying "the comments store changed": tell every editor here
+      // to refetch. Nothing is read or written; it is one broadcast. The
+      // hub reaches it through its binding, and a public request needs a
+      // ticket like /files does (the door in index.js), read-only refused.
+      let body;
+      try { body = await request.json(); } catch { return Response.json({ ok: false, error: 'a JSON body is required' }, { status: 400 }); }
+      if (body?.what !== 'comments') return Response.json({ ok: false, error: `nothing here announces '${body?.what}'` }, { status: 400 });
+      this.broadcastCustomMessage(JSON.stringify({
+        t: 'comments-changed',
+        by: typeof body.by === 'string' ? body.by : null,
+        ids: Array.isArray(body.ids) ? body.ids.filter(i => typeof i === 'string').slice(0, 50) : [],
+        action: typeof body.action === 'string' ? body.action.slice(0, 40) : null,
+      }));
+      return Response.json({ ok: true, connections: [...this.getConnections()].length });
     }
     if (request.method === 'GET' && url.pathname.endsWith('/files')) {
       return Response.json({ ok: true, ...this.#files() });
@@ -324,6 +342,24 @@ export class PrimerRoom extends YServer {
           const { t, id, ...rest } = msg;
           res({ ...rest, ok: msg.ok === true, error: msg.error ?? null, results: msg.results ?? null });
         }
+        return;
+      }
+
+      case 'comments-changed': {
+        // A client changed a comment or suggestion: pass it to everyone
+        // else so they refetch now instead of at the next poll. Read-only
+        // connections may send it (viewers comment). Cheap per-connection
+        // throttle, kept on the socket, nothing stored.
+        const now = Date.now();
+        if (now - (connection.state?.lastComments || 0) < 100) return;
+        connection.setState({ ...connection.state, lastComments: now });
+        const out = JSON.stringify({
+          t: 'comments-changed',
+          by: connection.state?.login ?? null,
+          ids: Array.isArray(msg.ids) ? msg.ids.filter(i => typeof i === 'string').slice(0, 50) : [],
+          action: typeof msg.action === 'string' ? msg.action.slice(0, 40) : null,
+        });
+        this.broadcastCustomMessage(out, connection);
         return;
       }
 

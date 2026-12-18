@@ -201,6 +201,10 @@ export class CollabSession {
     // unset, such a message is answered as refused rather than left hanging.
     this.onPilot = o.onPilot || null;
     this.onAsk = o.onAsk || null;      // answers questions about the rendered page (see 'ask')
+    // The room says someone changed a comment or suggestion: ({by, ids, action}).
+    // Comments live in the hub's store, not the document, so this is only a
+    // nudge to refetch.
+    this.onComments = o.onComments || (() => {});
     this.presence = o.presence || null;     // polled: () => {sel, page, slot, drag}
     this.debug = !!o.debug;
     this.color = o.color || colorFor(this.login ?? Math.random());
@@ -714,6 +718,14 @@ export class CollabSession {
 
   #send(obj) { this.provider.sendMessage(JSON.stringify(obj)); }
 
+  /** Tell the others a comment or suggestion changed, so they refetch now.
+   *  False when there is no live socket to say it on (the poll covers them). */
+  notifyComments(ids, action) {
+    if (this.#asleep || !this.provider.wsconnected) return false;
+    try { this.#send({ t: 'comments-changed', ids: ids || [], action: action || null }); return true; }
+    catch (e) { return false; }
+  }
+
   #onSynced() {
     // `pilot` tells the room this client can take pilot ops. A client that
     // cannot (an older bundle, or one built without a handler) must never be
@@ -751,6 +763,12 @@ export class CollabSession {
         if (this.state.phase === 'ready') return;
         this.#set({ seededBy: msg.by ?? null });
         this.#adopt();
+        return;
+      case 'comments-changed':
+        // Someone changed a comment or suggestion; from any phase, since the
+        // comments are not the document and need no handshake.
+        try { this.onComments({ by: msg.by ?? null, ids: Array.isArray(msg.ids) ? msg.ids : [], action: msg.action ?? null }); }
+        catch (e) { /* a handler's fault must not break the socket */ }
         return;
       case 'ask': {
         // A question the room relays to one editor — the same waiting map as

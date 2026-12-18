@@ -355,6 +355,59 @@ describe('end to end', { skip: E2E ? false : 'COLLAB_E2E=0' }, () => {
       assert.equal(r.status, 401);
     });
 
+    test('comments-changed reaches the room: /notify to everyone, a client to everyone else', async () => {
+      const room = uniqueRoom('comments');
+      const a = await connect(room, 'ada');
+      const b = await connect(room, 'grace');
+      const ro = await connect(room, 'guest', { ro: true });
+      const inbox = c => {
+        const got = [];
+        c.provider.on('custom-message', raw => {
+          let m; try { m = JSON.parse(raw); } catch { return; }
+          if (m.t === 'comments-changed') got.push(m);
+        });
+        return got;
+      };
+      const ga = inbox(a), gb = inbox(b), gr = inbox(ro);
+
+      // The hub's announcement goes to every connection.
+      let r = await roomHttp(room, 'notify', { what: 'comments', by: 'sam', ids: ['c1'], action: 'reply' });
+      assert.equal(r.status, 200);
+      assert.deepEqual(await r.json(), { ok: true, connections: 3 });
+      await waitFor(() => ga.length && gb.length && gr.length, 5000, 'not everyone heard /notify');
+      assert.deepEqual(ga[0], { t: 'comments-changed', by: 'sam', ids: ['c1'], action: 'reply' });
+
+      // Anything but 'comments' is refused.
+      r = await roomHttp(room, 'notify', { what: 'files' });
+      assert.equal(r.status, 400);
+      assert.equal((await r.json()).ok, false);
+      r = await fetch(`http://${HOST}/parties/primer-room/${room}/notify`, { method: 'POST', body: '{"what":"comments"}' });
+      assert.equal(r.status, 401);
+
+      // A client's own message goes to the others, with its login, not back.
+      ga.length = gb.length = gr.length = 0;
+      a.provider.sendMessage(JSON.stringify({ t: 'comments-changed', ids: ['c2'], action: 'resolve', by: 'forged' }));
+      await waitFor(() => gb.length && gr.length, 5000, 'the others never heard the client');
+      assert.deepEqual(gb[0], { t: 'comments-changed', by: 'ada', ids: ['c2'], action: 'resolve' });
+      await sleep(300);
+      assert.equal(ga.length, 0, 'the sender heard its own echo');
+
+      // A read-only connection may send one too.
+      gb.length = ga.length = 0;
+      ro.provider.sendMessage(JSON.stringify({ t: 'comments-changed', ids: ['c3'], action: 'add' }));
+      await waitFor(() => ga.length && gb.length, 5000, 'a viewer comment was not passed on');
+      assert.equal(ga[0].by, 'guest');
+
+      // A second one inside 100ms from the same connection is dropped.
+      gb.length = 0;
+      a.provider.sendMessage(JSON.stringify({ t: 'comments-changed', ids: ['x1'] }));
+      a.provider.sendMessage(JSON.stringify({ t: 'comments-changed', ids: ['x2'] }));
+      await sleep(500);
+      assert.equal(gb.length, 1);
+      assert.deepEqual(gb[0].ids, ['x1']);
+      await disconnect(a, b, ro);
+    });
+
     test('a read-only ticket cannot change the document', async () => {
       const room = uniqueRoom('readonly');
       const writer = await connect(room, 'ada');

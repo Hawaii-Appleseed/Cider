@@ -1974,3 +1974,42 @@ test('restore: the confirm names a paragraph a colleague added since the saved v
   expect(await a.evaluate(`source.includes('[[${key}]]')`)).toBe(false);
   await expect.poll(() => b.evaluate(`source.includes('[[${key}]]')`), { timeout: 20_000 }).toBe(false);
 });
+
+test('comments: a colleague\'s comment, reply and resolve reach the other editor over the room socket, not the poll', async () => {
+  await clearComments();
+  for (const p of [a, b]) {
+    // Presence also carries a stamp; blind this editor to it so only the
+    // room's comments-changed (or the poll, a minute away on a live socket) can bring the change.
+    await p.evaluate('hubCommentsHeard = Infinity');
+    await p.evaluate('hubCommentsLoad()');
+    if (await p.locator('#cpanel').isHidden()) await p.locator('#comments').click();
+    await expect(p.locator('#cpanel')).toBeVisible();
+  }
+  await a.evaluate('docsync.api.select(null)');
+  await a.evaluate('hubCommentsTab = "open"; hubCommentsRender()');
+  await a.locator('#cpanel-text').fill('Pushed, not polled.');
+  await b.evaluate("window.__d=[]; const o=hubCommentsPushed; hubCommentsPushed=(m)=>{ window.__d.push(['pushed',JSON.stringify(m)]); return o(m); }; const l=hubCommentsLoad; hubCommentsLoad=async()=>{ window.__d.push(['load',Date.now()]); return l(); }; collab.provider.on('custom-message', m => window.__d.push(['raw',m]))");
+  const t0 = Date.now();
+  await a.locator('#cpanel-add').click();
+  const row = cmtRow(b, 'Pushed, not polled');
+  await b.waitForTimeout(1500); console.log('DBGX', await b.evaluate('JSON.stringify(window.__d)'), await b.evaluate('hubComments.length'));
+  await expect(row).toHaveCount(1, { timeout: 3_000 });
+  const took = Date.now() - t0;
+  expect(took).toBeLessThan(3_000);
+  // The card is flashed for the person who did not make it.
+  await expect(row).toHaveClass(/cmt-flash/, { timeout: 2_000 });
+
+  // A reply from B shows on A at once too.
+  await b.evaluate(async () => { const c = hubComments.find(x => x.text.includes('Pushed')); await hubReplyAdd(c.id, 'Seen, thanks.', []); });
+  await expect(cmtRow(a, 'Seen, thanks')).toHaveCount(1, { timeout: 3_000 });
+
+  // A resolves; B's open list drops it.
+  await a.locator('#cpanel .cmt', { hasText: 'Pushed, not polled' }).first().locator('button', { hasText: 'Resolve' }).first().click();
+  await expect(cmtRow(b, 'Pushed, not polled')).toHaveCount(0, { timeout: 3_000 });
+
+  // The panel's own poll is slowed while the socket is up.
+  expect(await a.evaluate('hubCommentsPushLive()')).toBe(true);
+  await clearComments();
+  for (const p of [a, b]) await p.evaluate('hubCommentsLoad()');
+  for (const p of [a, b]) await p.locator('#cpanel-close').click();
+});

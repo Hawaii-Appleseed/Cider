@@ -1928,6 +1928,8 @@
   #cpanel.margin #cpanel-list.anim > * { transition:transform .16s ease; }
   #cpanel.margin #cpanel-list.anim > .fresh { transition:none; }
   .cmt.pending { opacity:.72; }
+  .cmt.cmt-flash { animation: cmt-flash 1.6s ease-out; }
+  @keyframes cmt-flash { 0% { box-shadow:0 0 0 3px #C2703A; } 100% { box-shadow:0 0 0 3px rgba(194,112,58,0); } }
   /* The margin's own card shadow used to be declared here because the list
      view drew a border instead. Both views take the same one from .cmt now. */
   /* In the margin the card in hand also steps OUT of the column - a few
@@ -23069,7 +23071,7 @@ function collabPeersArrived(peers) {
   collabPeers = peers;
   if (peers.some(p => p.comments && p.comments > hubCommentsHeard)) {
     hubCommentsHeard = Math.max(...peers.map(p => p.comments || 0));
-    hubCommentsLoad();
+    hubCommentsLoadSoon();
   }
   collabInfo = { ...collabInfo, peerList: peers.map(p => ({ login: p.login, name: p.name, color: p.color, sel: p.sel, slot: p.slot,
                                                           cursor: collab ? collab.resolveCursor(p.cursor) : null,
@@ -23495,7 +23497,10 @@ async function startCollab() {
     beforeRemote: collabNoteCaret,
     onBaseSha: collabSaved,
     onFiles: (files, why) => { collabAdopt(files, why); },
+    // A colleague changed a comment or suggestion: refetch now, not at the poll.
+    onComments: msg => hubCommentsPushed(msg),
     onStatus: st => {
+      const wasStatus = collabInfo.status;
       collabInfo = { ...collabInfo, status: st.status, phase: st.phase, peers: st.peers,
                      here: st.here, error: st.error };
       // A dropped socket hears no more peers messages, so the last roster
@@ -23515,6 +23520,10 @@ async function startCollab() {
         collabPeersArrived(collab.peers);
       }
       collabChip();
+      // The socket going up or down changes how often the panel polls; coming
+      // back up after a drop or a sleep, whatever was said meanwhile was missed.
+      if ((st.status === 'live') !== (wasStatus === 'live')) hubCommentsRearm();
+      if (st.status === 'live' && (wasStatus === 'offline' || wasStatus === 'asleep')) hubCommentsLoad();
     },
     onHistory: syncHistoryButtons,
     // Pilot ops relayed through the room — a person's own Claude, talking to
@@ -28078,6 +28087,11 @@ let hubCommentsStamp = 0;     // when THIS editor last changed the comments (rid
 let hubCommentsHeard = 0;     // the newest such stamp heard from a collaborator
 let hubCommentsGen = 0;       // bumped by every local change and every load: a poll's answer is only as good as the world it was asked in
 let hubCommentsSlow = 0;      // the fallback poll, panel open or not
+let hubCommentsLoadTimer = 0; // the debounce in front of a pushed refresh (hubCommentsLoadSoon)
+let hubCommentsLoadMine = 0;  // the generation of the newest load started: an older answer was beaten by it, not by a local change
+let hubFlashWant = new Set(); // threads a colleague just touched, to flash once their cards are drawn
+const hubGone = new Set();    // thread ids, and "thread/reply" ids, deleted here whose DELETE the hub has not answered yet
+const hubPosting = new Map(); // provisional id -> the POST in flight, so a reply waits on it instead of polling
 let hubCommentsTab = 'open';  // 'open' | 'you' | 'resolved' - the open threads by default; the resolved ones are a tab of their own, out of the way
 let hubCommentActive = null;  // the thread in hand: darker highlight, raised card
 let hubCommentQuote = null;   // {anchor, quote} a new comment is about, from a text selection
@@ -28531,6 +28545,53 @@ function hubCommentsBadge() {
   b.title = said;
   b.setAttribute('aria-label', said);
 }
+/** A refresh asked for by a push (the room's comments-changed, a peer's
+ *  presence): a burst of them is one fetch, 120ms after the last. */
+function hubCommentsLoadSoon() {
+  clearTimeout(hubCommentsLoadTimer);
+  hubCommentsLoadTimer = setTimeout(async () => {
+    hubCommentsLoadTimer = 0;
+    await hubCommentsLoad();
+    hubCommentsFlash();
+  }, 120);
+}
+/** The room said a colleague changed these threads (or something about the
+ *  comments, with no ids). Our own change is not news: the room does not echo
+ *  it, but the hub's notify names the person and can. */
+function hubCommentsPushed(msg) {
+  if (!docStore()) return;
+  if (msg && msg.by && hubIsMe(msg.by)) return;
+  if (msg && msg.by) for (const id of (msg.ids || [])) hubFlashWant.add(id);
+  hubCommentsLoadSoon();
+}
+/** A short ring on the cards a colleague just touched. Ones whose card is
+ *  not drawn yet (the list has not caught up) wait for the next refresh. */
+function hubCommentsFlash() {
+  if (!hubFlashWant.size) return;
+  const list = $('cpanel-list');
+  for (const id of [...hubFlashWant]) {
+    const el = list && [...list.querySelectorAll('.cmt')].find(x => x.dataset.id === id);
+    if (!el) continue;
+    hubFlashWant.delete(id);
+    el.classList.remove('cmt-flash'); void el.offsetWidth; el.classList.add('cmt-flash');
+    setTimeout(() => el.classList.remove('cmt-flash'), 1600);
+  }
+  if (hubFlashWant.size) setTimeout(() => hubFlashWant.clear(), 5000);
+}
+/** Whether pushes reach this editor: a live room socket. */
+const hubCommentsPushLive = () => !!(collab && collab.state && collab.state.status === 'live');
+/** The panel's own poll: a minute when the room pushes changes, 15s when it
+ *  cannot (no room, or the socket is down). */
+function hubCommentsRearm() {
+  clearInterval(hubCommentsTimer); hubCommentsTimer = 0;
+  const panel = $('cpanel');
+  if (panel && !panel.hidden) hubCommentsTimer = setInterval(hubCommentsLoad, hubCommentsPushLive() ? 60000 : 15000);
+}
+/** Tell the others in the room these threads changed, so they refetch now.
+ *  Belt and braces with the hub's own notify: this one does not wait on it. */
+function hubCommentsNotify(ids, action) {
+  try { if (collab && collab.notifyComments) collab.notifyComments(ids, action); } catch (e) { /* the poll covers it */ }
+}
 async function hubCommentsLoad() {
   if (!docStore()) return;
   // The world this poll was asked in. A Resolve clicked while the answer was
@@ -28540,11 +28601,23 @@ async function hubCommentsLoad() {
   // answer from an older world is dropped; the change bumped the generation
   // and the next poll reads the hub as it now is.
   const gen = ++hubCommentsGen;
+  hubCommentsLoadMine = gen;
   try {
     const r = await fetch(`${docStore()}/comments`, { cache: 'no-store' });
-    const j = await hubJson(r);
-    if (!r.ok) throw new Error(j.error || `the hub answered ${r.status}`);
-    if (gen !== hubCommentsGen) return;
+    const j0 = await hubJson(r);
+    if (!r.ok) throw new Error(j0.error || `the hub answered ${r.status}`);
+    if (gen !== hubCommentsGen) {
+      // Beaten by a local change (not by a newer load, which will apply
+      // itself): with changes pushed rather than polled, dropping this
+      // answer would lose what a colleague just did until the next poll.
+      if (hubCommentsLoadMine === gen) hubCommentsLoadSoon();
+      return;
+    }
+    // A delete made here that the hub has not answered yet: the list it just
+    // sent still has the thread (or reply), and painting it would bring the
+    // card back for the length of the round trip.
+    const j = !hubGone.size ? j0 : j0.filter(t => !hubGone.has(t.id)).map(t =>
+      (t.replies || []).some(x => hubGone.has(t.id + '/' + x.id)) ? { ...t, replies: t.replies.filter(x => !hubGone.has(t.id + '/' + x.id)) } : t);
     // Per thread, not wholesale. A card the hub has not answered for yet is
     // not the poll's to take away - and neither is a REPLY still on its way
     // (it vanished from the card and popped back when the POST landed), nor
@@ -29234,13 +29307,16 @@ const pendingId = () => 'pending-' + Date.now().toString(36) + Math.random().toS
 /** One request to the hub. A change to a thread is answered with the thread,
  *  which takes the place of the one shown - no second round trip to read the
  *  list back. Null on failure, which is said in the status line. */
-async function hubCommentsCall(url, init, failWord, tmpId) {
+async function hubCommentsCall(url, init, failWord, tmpId, action) {
   try {
     const r = await fetch(url, init);
     const j = await hubJson(r);
     if (!r.ok) throw new Error(j.error || `the hub answered ${r.status}`);
     hubCommentsChanged();
     if (j && j.id && Array.isArray(j.replies)) hubCommentsMerge(j, tmpId);
+    // Said on the socket the moment the hub has it, not after the repaint.
+    const said = (j && j.id) || (String(url).match(/\/comments\/([^/?]+)/) || [])[1];
+    hubCommentsNotify(said ? [decodeURIComponent(said)] : [], action || null);
     return j;
   } catch (e) { $('stat').textContent = `${failWord}: ${e.message}`; return null; }
 }
@@ -29264,7 +29340,9 @@ async function hubCommentPatch(id, patch) {
     c.__busy = true;
     hubCommentsShow();
   }
-  const got = await hubCommentsCall(`${docStore()}/comments/${encodeURIComponent(id)}`, jsonInit('PATCH', patch), 'comment not changed');
+  const got = await hubCommentsCall(`${docStore()}/comments/${encodeURIComponent(id)}`, jsonInit('PATCH', patch), 'comment not changed', null,
+    typeof patch.status === 'string' ? (patch.status === 'accepted' ? 'accept' : patch.status === 'rejected' ? 'reject' : 'reopen')
+    : typeof patch.resolved === 'boolean' ? (patch.resolved ? 'resolve' : 'reopen') : 'edit');
   const c2 = hubComments.find(x => x.id === id); if (c2) delete c2.__busy;
   if (!got && was) hubPut(id, was);
   hubCommentsShow();
@@ -29274,7 +29352,9 @@ async function hubCommentDelete(id) {
   const i = hubComments.findIndex(x => x.id === id);
   const was = i >= 0 ? hubComments[i] : null;
   if (was) { hubComments.splice(i, 1); if (hubCommentActive === id) hubCommentActive = null; hubCommentsShow(); }
-  const got = await hubCommentsCall(`${docStore()}/comments/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'comment not deleted');
+  hubGone.add(id);   // a refresh landing before the hub answers must not bring the card back
+  const got = await hubCommentsCall(`${docStore()}/comments/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'comment not deleted', null, 'delete');
+  hubGone.delete(id);
   if (!got && was) { hubComments.splice(Math.min(i, hubComments.length), 0, was); hubCommentsShow(); }
   return got;
 }
@@ -29284,6 +29364,8 @@ async function hubReplyAdd(id, text, mentions) {
   // such comment", words gone. Wait for the real id (hubCommentsMerge
   // leaves it on the card as __clientId) — one round trip, normally.
   if (String(id).startsWith('pending-')) {
+    // Wait on the POST itself when it is ours and in flight, not a 150ms poll.
+    if (hubPosting.has(id)) await hubPosting.get(id).catch(() => {});
     for (let i = 0; i < 100; i++) {
       const real = hubComments.find(x => x.__clientId === id && !x.pending);
       if (real) { id = real.id; break; }
@@ -29300,7 +29382,7 @@ async function hubReplyAdd(id, text, mentions) {
     c.__busy = true;
     hubCommentsShow();
   }
-  const got = await hubCommentsCall(`${docStore()}/comments/${encodeURIComponent(id)}/replies`, jsonInit('POST', { text, mentions }), 'reply not added');
+  const got = await hubCommentsCall(`${docStore()}/comments/${encodeURIComponent(id)}/replies`, jsonInit('POST', { text, mentions }), 'reply not added', null, 'reply');
   const c2 = hubComments.find(x => x.id === id); if (c2) delete c2.__busy;
   if (!got && was) { was.__draft = text; hubPut(id, was); }   // the words go back into an open box
   hubCommentsShow();
@@ -29312,9 +29394,11 @@ async function hubReplyPatch(id, rid, patch) {
   const r = c && (c.replies || []).find(x => x.id === rid);
   if (r && typeof patch.text === 'string') {
     r.text = patch.text; r.edited_at = new Date().toISOString(); if (Array.isArray(patch.mentions)) r.mentions = patch.mentions;
+    c.__busy = true;   // a refresh before the hub answers must not paint the old words back
     hubCommentsShow();
   }
-  const got = await hubCommentsCall(`${docStore()}/comments/${encodeURIComponent(id)}/replies/${encodeURIComponent(rid)}`, jsonInit('PATCH', patch), 'reply not changed');
+  const got = await hubCommentsCall(`${docStore()}/comments/${encodeURIComponent(id)}/replies/${encodeURIComponent(rid)}`, jsonInit('PATCH', patch), 'reply not changed', null, 'reply-edit');
+  const c2 = hubComments.find(x => x.id === id); if (c2) delete c2.__busy;
   if (!got && was) hubPut(id, was);
   hubCommentsShow();
   return got;
@@ -29323,7 +29407,9 @@ async function hubReplyDelete(id, rid) {
   const c = hubComments.find(x => x.id === id);
   const was = hubCopy(c);
   if (c && c.replies) { c.replies = c.replies.filter(x => x.id !== rid); hubCommentsShow(); }
-  const got = await hubCommentsCall(`${docStore()}/comments/${encodeURIComponent(id)}/replies/${encodeURIComponent(rid)}`, { method: 'DELETE' }, 'reply not deleted');
+  hubGone.add(id + '/' + rid);   // a refresh before the hub answers must not bring the reply back
+  const got = await hubCommentsCall(`${docStore()}/comments/${encodeURIComponent(id)}/replies/${encodeURIComponent(rid)}`, { method: 'DELETE' }, 'reply not deleted', null, 'reply-delete');
+  hubGone.delete(id + '/' + rid);
   if (!got && was) hubPut(id, was);
   hubCommentsShow();
   return got;
@@ -29345,7 +29431,10 @@ async function hubCommentAdd() {
   if (hubCommentsTab === 'resolved') hubCommentsTab = 'open';   // the card is an open one: show the tab that has it
   ta.value = ''; ta._mentions = new Set(); hubCommentQuote = null;
   hubCommentsShow();
-  const made = await hubCommentsCall(`${docStore()}/comments`, jsonInit('POST', body), 'comment not added', tmp.id);
+  const posting = hubCommentsCall(`${docStore()}/comments`, jsonInit('POST', body), 'comment not added', tmp.id, 'add');
+  hubPosting.set(tmp.id, posting);
+  const made = await posting;
+  hubPosting.delete(tmp.id);
   if (!made) {
     hubComments = hubComments.filter(c => c !== tmp);
     if (hubCommentActive === tmp.id) hubCommentActive = null;
@@ -29361,11 +29450,10 @@ function hubCommentsToggle(open, { load = true } = {}) {
   panel.hidden = !show;
   $('comments').classList.toggle('on', show);
   hubCommentsMode();   // the gutter comes with the panel and goes with it
-  clearInterval(hubCommentsTimer); hubCommentsTimer = 0;
+  hubCommentsRearm();
   if (show) {
     hubCommentsRender();
     if (load) hubCommentsLoad();   // load:false - the caller has just merged the hub's own answer
-    hubCommentsTimer = setInterval(hubCommentsLoad, 15000);
   } else {
     hubCommentActive = null;
     const d = $('out') && $('out').contentDocument;
@@ -29529,10 +29617,12 @@ async function suggestFinalize() {
     if (hubCommentsTab === 'resolved') hubCommentsTab = 'open';   // a new proposal is an open one: show the tab that has it
     hubCommentsToggle(true, { load: false });   // the panel; the hub's answer below stands in for the poll
   }
-  const posting = tmp && hubCommentsCall(`${docStore()}/comments`, jsonInit('POST', body), 'suggestion not sent', tmp.id);
+  const posting = tmp && hubCommentsCall(`${docStore()}/comments`, jsonInit('POST', body), 'suggestion not sent', tmp.id, 'suggest');
+  if (tmp) hubPosting.set(tmp.id, posting);
   await render();
   if (!tmp) return;
   const made = await posting;
+  hubPosting.delete(tmp.id);
   if (!made || !made.id) {
     hubComments = hubComments.filter(c => c !== tmp);
     if (hubCommentActive === tmp.id) hubCommentActive = null;
@@ -29561,8 +29651,13 @@ async function suggestAccept(c) {
     for (const e of ch.layout || []) suggestApplyLayout(e);
     syncPageSize();
     markDirty();
-    await render();
-    await hubCommentPatch(c.id, { status: 'accepted' });
+    // The change is applied (above, synchronously), so the card says accepted
+    // now and the hub is asked while the page redraws, not after it: the
+    // render is the slow part. If the redraw fails, the card goes back.
+    const deciding = hubCommentPatch(c.id, { status: 'accepted' });
+    try { await render(); }
+    catch (e) { await deciding; await hubCommentPatch(c.id, { status: 'open' }); throw e; }
+    await deciding;
     $('stat').textContent = 'suggestion accepted — it is on the page for everyone; Save keeps it';
   } finally { suggestApplying = false; }
 }
