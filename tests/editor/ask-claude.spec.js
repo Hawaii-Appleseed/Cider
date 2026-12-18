@@ -45,18 +45,33 @@ async function send(page, { starter, typed, via = 'app' }) {
   expect(got.opened).toHaveLength(1);
   const u = new URL(got.opened[0]);
   expect(u.protocol + '//' + u.host + u.pathname).toBe(via === 'app' ? 'claude://claude.ai/new' : 'https://claude.ai/new');
+  // claude.ai sends a `?q=` message as it loads, so the web route carries
+  // nothing: the person pastes the request from the clipboard.
+  if (via === 'web') { expect(u.search).toBe(''); return got.clip; }
   const prompt = u.searchParams.get('q');
   expect(prompt.length).toBeLessThan(14000);   // the app truncates past about this
   expect(got.clip).toBe(prompt);           // the clipboard holds the same request
   return prompt;
 }
 
+/** Every label a drawn element shows (a chart's categories, series, axis
+ *  figures), however short: the 12-character runs above never see them. */
+const drawnLabels = (page, id) => page.evaluate(id => {
+  const d = document.getElementById('out').contentDocument;
+  const n = d.querySelector(`[data-shape="${id}"], [data-el="${id}"]`);
+  return [...new Set([...n.querySelectorAll('text')].map(t => t.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean))];
+}, id);
+
 /** None of the report's words may ride along. The report's NAME is in the
- *  prompt on purpose, so it is taken out before looking. */
-async function expectNoLeak(page, prompt, extra = []) {
+ *  prompt on purpose, so it is taken out before looking. `labels` are matched
+ *  as whole words, so a short one (`9.8`) is not found by chance inside an id
+ *  or the link. */
+async function expectNoLeak(page, prompt, extra = [], labels = []) {
   const name = await page.evaluate(() => askReport().name);
   const p = prompt.split(name).join('');
   for (const w of [...await reportWords(page), ...extra]) expect(p, `leaked: ${w.slice(0, 60)}`).not.toContain(w);
+  const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (const w of labels) expect(p, `leaked a label: ${w}`).not.toMatch(new RegExp(`(^|[^\\w.])${esc(w)}(?![\\w.])`));
 }
 
 test.describe('Ask Claude', () => {
@@ -90,7 +105,7 @@ test.describe('Ask Claude', () => {
 
   test('a chart: chart starters, and the prompt names the chart', async ({ page }) => {
     const id = await page.evaluate(async () => (await docsync.api.addChart({ page: 3, x: 1, y: 5, w: 6, h: 3,
-      chart: { type: 'bar', labels: ['FY25', 'FY26'], series: [{ name: 'General fund', data: [9.8, 10.5] }] } })).id);
+      chart: { type: 'bar', labels: ['Kūpuna care', 'Keiki meals'], series: [{ name: 'General fund', data: [9.8, 10.5] }] } })).id);
     await settled(page);
     await page.evaluate(() => docsync.api.select(null));
     const el = frame(page).locator(`[data-shape="${id}"], [data-el="${id}"]`).first();
@@ -113,7 +128,9 @@ test.describe('Ask Claude', () => {
     const prompt = await send(page, { starter: 'Try a different chart type' });
     expect(prompt).toContain('the chart with element id `' + id + '`');
     expect(prompt).toContain('Where: page 3,');
-    await expectNoLeak(page, prompt, ['General fund']);
+    const labels = await drawnLabels(page, id);
+    expect(labels).toEqual(expect.arrayContaining(['Kūpuna care', 'Keiki meals']));   // the check sees the chart
+    await expectNoLeak(page, prompt, [], labels);
   });
 
   test('nothing selected: the palette row asks about the page in view', async ({ page }) => {
@@ -126,6 +143,7 @@ test.describe('Ask Claude', () => {
     await expect(dlg.locator('.dsdlg-title')).toHaveText('Ask Claude about this page');
     await expect(dlg.locator('.ask-starters button', { hasText: 'Check this page' })).toHaveCount(1);
     await expect(dlg.locator('.ask-starters button', { hasText: 'Tighten this page' })).toHaveCount(1);
+    await expect(page.locator('dialog.ask-claude .ask-how')).toContainText('paste it');
     const prompt = await send(page, { typed: 'Tighten this page', via: 'web' });
     // The route used last comes first next time: Enter now goes to claude.ai.
     await page.evaluate(() => { window.__opened = []; askClaude(); });
