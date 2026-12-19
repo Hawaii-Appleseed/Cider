@@ -26,6 +26,7 @@ is no more one global ROOT/CONTENT/LAYOUT — see PROJECTS.
 """
 from __future__ import annotations
 
+import atexit
 import base64
 import contextlib
 import functools
@@ -386,7 +387,13 @@ class _WarmChrome:
     6-8 s, and a launch that stalled (as one did right after Chrome updated
     itself) ran past the time limit and failed outright. A warm tab prints the
     same bytes in well under a second. Chrome exits by itself when its pipe
-    closes, so a killed server cannot leave it running."""
+    closes, so a killed server cannot leave it running.
+
+    It does not stay up forever: on the 8 GB Mac mini its ~100 MB is worth
+    more to everything else than a launch saved on an export that happens
+    rarely, so WARM_IDLE_S seconds after the last export it is closed (see
+    _warm_reaper) and the next one starts it again, paying the ~1-2 s launch.
+    close() also removes its temp profile."""
 
     def __init__(self):
         self.prof = tempfile.mkdtemp(prefix="primer-chrome-warm-")
@@ -688,6 +695,40 @@ def _stitch_pngs(tiles: list) -> bytes:
 
 WARM_CHROME: list = [None]
 WARM_LOCK = threading.Lock()     # one print at a time through the one Chrome
+# Seconds idle before the warm Chrome is closed (memory on the 8 GB mini);
+# 0 keeps it for the life of the server.
+WARM_IDLE_S = float(os.environ.get("CIDER_WARM_IDLE_S", "600"))
+WARM_LAST = [0.0]                # time.time() of the warm Chrome's last use
+WARM_REAPER: list = [None]       # the one idle-watching thread, while one runs
+
+
+def _warm_reaper():
+    """Close the warm Chrome once it has sat idle WARM_IDLE_S seconds, then
+    end. Closes under WARM_LOCK, so it can never cut in on a print; _warm_chrome
+    starts a new reaper with the next Chrome."""
+    while True:
+        left = WARM_LAST[0] + WARM_IDLE_S - time.time()
+        if left > 0:
+            time.sleep(min(left, 30))
+            continue
+        with WARM_LOCK:
+            c = WARM_CHROME[0]
+            if c is not None and time.time() - WARM_LAST[0] < WARM_IDLE_S:
+                continue                       # used while we waited for the lock
+            if c is not None:
+                c.close()
+                WARM_CHROME[0] = None
+                print(f"  warm Chrome closed after {WARM_IDLE_S:g}s idle")
+            WARM_REAPER[0] = None
+            return
+
+
+def _warm_close():
+    """Close the warm Chrome now (server exit), which removes its profile."""
+    with WARM_LOCK:
+        if WARM_CHROME[0] is not None:
+            WARM_CHROME[0].close()
+            WARM_CHROME[0] = None
 
 
 def _warm_chrome() -> _WarmChrome:
@@ -697,7 +738,12 @@ def _warm_chrome() -> _WarmChrome:
         if c is not None:
             c.close()
         c = WARM_CHROME[0] = _WarmChrome()
+        print("  warm Chrome started")
         c.call("Browser.getVersion", deadline=time.time() + 30)   # up and answering
+    WARM_LAST[0] = time.time()
+    if WARM_IDLE_S > 0 and WARM_REAPER[0] is None:
+        WARM_REAPER[0] = threading.Thread(target=_warm_reaper, daemon=True)
+        WARM_REAPER[0].start()
     return c
 
 
@@ -708,7 +754,11 @@ def _warm_pdf(html: Path, width_px: int | None = None) -> bytes | None:
     next export starts a fresh one."""
     with WARM_LOCK:
         try:
-            return _warm_chrome().pdf(html.resolve().as_uri(), width_px=width_px)
+            c = _warm_chrome()
+            try:
+                return c.pdf(html.resolve().as_uri(), width_px=width_px)
+            finally:
+                WARM_LAST[0] = time.time()
         except Exception as e:                               # noqa: BLE001
             print(f"  warm Chrome PDF failed ({e}); using a one-shot Chrome")
             if WARM_CHROME[0] is not None:
@@ -722,7 +772,11 @@ def _warm_png(url: str, scale: float) -> bytes | None:
     one-shot launch), as _warm_pdf."""
     with WARM_LOCK:
         try:
-            return _warm_chrome().png(url, scale)
+            c = _warm_chrome()
+            try:
+                return c.png(url, scale)
+            finally:
+                WARM_LAST[0] = time.time()
         except Exception as e:                               # noqa: BLE001
             print(f"  warm Chrome PNG failed ({e}); using a one-shot Chrome")
             if WARM_CHROME[0] is not None:
@@ -3917,6 +3971,7 @@ def main():
     if os.environ.get("PRIMER_OPEN", "1") == "1":
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
     SERVERS[:] = servers
+    atexit.register(_warm_close)
     threading.Thread(target=_prewarm_chrome, daemon=True).start()
     if LINGER > 0:
         threading.Thread(target=_idle_reaper, daemon=True).start()
