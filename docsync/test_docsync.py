@@ -6575,6 +6575,48 @@ if _lfh_path.exists():
 else:
     print("note: tools/ledger_from_hub.py is not here — skipped the hub ledger sync checks")
 
+# ---- serve.py: the warm Chrome closes itself when idle (no real Chrome) -------
+_serve_path = Path(__file__).resolve().parent.parent / "report2027" / "tools" / "serve.py"
+if _serve_path.exists():
+    import importlib.util as _ilu2                             # noqa: E402
+    import time as _time                                       # noqa: E402
+    _sspec = _ilu2.spec_from_file_location("serve_warm_idle", _serve_path)
+    _SV = _ilu2.module_from_spec(_sspec)
+    _sspec.loader.exec_module(_SV)
+
+    class _FakeChrome:
+        made, closed = 0, 0
+        def __init__(self): type(self).made += 1
+        def alive(self): return True
+        def call(self, *a, **k): return {}
+        def png(self, url, scale): return b"png"
+        def close(self): type(self).closed += 1
+
+    _SV._WarmChrome = _FakeChrome
+    _SV.WARM_IDLE_S = 0.3
+    _SV._warm_png("x", 1.0)
+    check_eq("warm Chrome: first export starts one", (_FakeChrome.made, _FakeChrome.closed), (1, 0))
+    _time.sleep(0.15)
+    _SV._warm_png("x", 1.0)                                    # use re-arms the idle clock
+    _time.sleep(0.2)
+    check_eq("warm Chrome: still open 0.2s after its last use", _FakeChrome.closed, 0)
+    for _ in range(40):
+        if _FakeChrome.closed:
+            break
+        _time.sleep(0.05)
+    check_eq("warm Chrome: closed once idle, slot emptied",
+             (_FakeChrome.closed, _SV.WARM_CHROME[0]), (1, None))
+    _SV._warm_png("x", 1.0)
+    check_eq("warm Chrome: the next export starts it again", _FakeChrome.made, 2)
+    _SV._warm_close()
+    check_eq("warm Chrome: server exit closes it", (_FakeChrome.closed, _SV.WARM_CHROME[0]), (2, None))
+    _time.sleep(0.5)
+    _SV.WARM_IDLE_S = 0
+    _SV._warm_png("x", 1.0)
+    _time.sleep(0.5)
+    check_eq("warm Chrome: WARM_IDLE_S=0 never closes it", _FakeChrome.closed, 2)
+    _SV._warm_close()
+
 if FAILS:
     print("\n\n".join("FAIL: " + f for f in FAILS))
     print(f"\n{len(FAILS)} failed")
