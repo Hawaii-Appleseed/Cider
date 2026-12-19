@@ -3972,6 +3972,9 @@ def main():
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
     SERVERS[:] = servers
     atexit.register(_warm_close)
+    # launchd and selfupdate stop the server with SIGTERM, which skips atexit and left warm-Chrome profiles in $TMPDIR;
+    # exiting through SystemExit runs it
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     threading.Thread(target=_prewarm_chrome, daemon=True).start()
     if LINGER > 0:
         threading.Thread(target=_idle_reaper, daemon=True).start()
