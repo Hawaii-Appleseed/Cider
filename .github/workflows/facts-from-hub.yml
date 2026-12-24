@@ -10,9 +10,17 @@
 #     any change to the hub branch `facts-export`;
 #   - this (Cider is public, so it gets the org's publishing App) reads that
 #     branch ten minutes later, runs tools/ledger_from_hub.py over main and,
-#     when a fact moved, pushes the branch `hub-facts` with the App. The App's
-#     push starts hub-facts.yml, which opens the pull request and sets it to
-#     merge itself when the gate passes.
+#     when a fact moved, pushes the branch `hub-facts` with the App, opens its
+#     pull request with the App too, and sets it to merge itself when the gate
+#     passes. A pull request the App opens starts the gate like a person's.
+#
+# The App needs "Pull requests: read and write". GitHub's own workflow token
+# will not do: the org does not let Actions open pull requests, and turning
+# that on would let every workflow in every repository do it. A second workflow
+# tried with that token on 2026-12-12 and was refused, and because this one
+# then found the branch already pushed and said all was well, 16 facts sat
+# there for twelve days. So the pull request is looked for on every run while
+# the ledger is behind, and a run that cannot open it goes red.
 #
 # The script writes nothing when the answer looks wrong (an area missing, a
 # fact this ledger has gone, a ledger the engine would refuse), and the run
@@ -26,6 +34,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: facts-from-hub
@@ -87,3 +96,22 @@ jobs:
           git commit -q -F ../msg.txt
           git push -q -f origin hub-facts
           echo "pushed hub-facts"
+
+      - name: Its pull request
+        if: steps.sync.outputs.moved == '1'
+        env:
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          READ_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          n=$(GH_TOKEN="$READ_TOKEN" gh pr list --repo "$REPO" --head hub-facts --base main --state open --json number -q '.[0].number // ""')
+          export GH_TOKEN="$APP_TOKEN"
+          if [ -z "$n" ]; then
+            { echo "The fact ledger as the staff hub holds it (its Facts page), brought in by facts-from-hub.yml and tools/ledger_from_hub.py. It merges itself when the gate passes."; echo; cat ../changes.txt; } > ../pr.md
+            if ! gh pr create --repo "$REPO" --base main --head hub-facts --title "Facts from the hub" --body-file ../pr.md; then
+              echo "::error::The facts are on the branch hub-facts, but the publishing App could not open their pull request. Give the App 'Pull requests: read and write', or open it by hand: https://github.com/$REPO/compare/main...hub-facts?expand=1"
+              exit 1
+            fi
+          fi
+          gh pr merge hub-facts --repo "$REPO" --auto --merge
