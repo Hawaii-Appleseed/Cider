@@ -465,7 +465,7 @@
       "y": 0.7,
       "w": 7.1,
       "z": 2,
-      "md": "In addition, Hawaiʻi’s tax code carves out generous breaks and exemptions for the wealthy. Capital gains are an excellent example: the state taxes the profits from selling assets (such as stocks, bonds, and real estate) at just 7.25 percent, compared to a (now) {fact:top-income-tax-rate} top rate on income from regular work. About {fact:capgains-share-over-400k} of that capital gains income in Hawaiʻi goes to filers earning more than $400,000 a year, so the discount benefits people who are already wealthy.[^dotax-income-tax-stats-2023] Taxing investment income at the same rate as a regular paycheck would generate an estimated $128 million for the state, without affecting working families.[^census-forecaster-cap-gains]",
+      "md": "In addition, Hawaiʻi’s tax code carves out generous breaks and exemptions for the wealthy. Capital gains are an excellent example: the state taxes the profits from selling assets (such as stocks, bonds, and real estate) at just 7.25 percent, compared to a (now) {fact:top-income-tax-rate} top rate on income from regular work. About {fact:capgains-share-over-400k} of that capital gains income in Hawaiʻi goes to filers earning more than $400,000 a year, so the discount benefits people who are already wealthy.[^dotax-income-tax-stats-2023] Taxing investment income at the same rate as a regular paycheck would generate an estimated $132 million for the state, without affecting working families.[^census-forecaster-cap-gains]",
       "style": {
         "font": "Source Sans 3",
         "size": 15,
@@ -1257,6 +1257,11 @@
       }
     }
   },
+  "factsSeen": {
+    "millionaires-count": 81814,
+    "top-income-tax-rate": 13,
+    "capgains-share-over-400k": 77
+  },
   "guides": {
     "y": [
       1.04,
@@ -1265,10 +1270,5 @@
     "x": [
       8.01
     ]
-  },
-  "factsSeen": {
-    "millionaires-count": 81814,
-    "top-income-tax-rate": 13,
-    "capgains-share-over-400k": 77
   }
 }
