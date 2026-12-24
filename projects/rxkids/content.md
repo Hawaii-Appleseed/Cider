@@ -33,7 +33,7 @@ What families get
 $4,500
 
 [[facts.2.label]]
-per family in the first six months
+for one baby in the first six months
 
 [[facts.3.eyebrow]]
 How long
@@ -51,7 +51,7 @@ What is RxKeiki?
 The Program
 
 [[what.body]]
-Based on the highly successful Rx Kids model, RxKeiki is a proposal to deliver **universal, no-strings-attached cash support** to every expecting mother in Hawaiʻi. There are Rx Kids programs in cities across Michigan.
+Based on the highly successful Rx Kids model, RxKeiki is a proposal to deliver **universal, no-strings-attached cash support** to every expecting mother and every family with a new baby in Hawaiʻi. There are Rx Kids programs in cities across Michigan.
 
 [[what.scene.right.title]]
 No Strings Attached
@@ -63,7 +63,7 @@ Families decide how to use the funds based on their unique needs—whether for r
 Universal Support
 
 [[what.scene.left.body]]
-Every pregnant mother who lives in Hawaiʻi receives support—no income test, and no requirement to be enrolled in Medicaid or any other government programs.
+Every pregnant mother and every family or guardian with a new baby in Hawaiʻi receives support—no income test, and no requirement to be enrolled in Medicaid or any other government programs.
 
 [[what.scene.bottom.title]]
 Critical First Year
@@ -252,7 +252,7 @@ Source: Child Care Aware of America 2024 Analysis[^childcare-aware-2024]
 How RxKeiki would work in Hawaiʻi
 
 [[steps.banner.label]]
-A Hawaiʻi family could receive
+A Hawaiʻi family with one baby could receive
 
 [[steps.banner.amount]]
 up to $7,500
@@ -303,7 +303,7 @@ Up to $3,000 more, as funding allows
 Every eligible family gets the same amounts.
 
 [[steps.note]]
-Amounts follow the draft 2027 bill.[^rxkeiki-bill] A nonprofit administrator would issue the payments, with administrative costs capped at 5 percent of spending.
+Amounts follow the draft 2027 bill, and the whole program depends on funding from the Legislature.[^rxkeiki-bill] A nonprofit administrator would issue the payments, with administrative costs generally capped at 5 percent of spending.
 
 [[tanf.h2]]
 How TANF helps pay for RxKeiki
@@ -369,7 +369,7 @@ Stays no strings
 TANF pays only for the first few months, where it's truly no-strings. State and other funds cover the rest—plus the families who do not qualify for TANF. Everyone is covered, and the whole program stays no-strings. This is how Rx Kids already runs in Michigan, and how the proposed bill is written.
 
 [[tanf.note]]
-Last session's bill (HB2006) limited the program to families on Medicaid or under 300 percent of the poverty line, and it did not cap TANF to those first few months. The proposed 2027 bill fixes both: every family is eligible, and TANF can pay only for the prenatal payment and up to the first three monthly payments, for families who qualify (Medicaid can serve as the income test).[^rxkeiki-bill] It also pairs each government-funded payment with at least $1 of private money, paid out by a nonprofit administrator, to help protect SNAP and other benefits. State officials have warned about work rules, child support, and reduced benefits—those concerns are real under Option 1, but largely disappear under Option 2.
+The draft 2027 bill makes every family eligible, but TANF can pay only for the prenatal payment and up to the first three monthly payments, for families who qualify (Medicaid can serve as the income test).[^rxkeiki-bill] The bill also pairs each government-funded payment with at least $1 of private money, paid out by a nonprofit administrator, to help protect SNAP and other benefits. State officials have warned about work rules, child support, and reduced benefits—those concerns are real under Option 1, but largely disappear under Option 2.
 
 [[tanf.bottomline.title]]
 The bottom line
@@ -390,7 +390,7 @@ Visit RxKids.org
 About the Program
 
 [[partner.statement]]
-Rx Kids is led by Michigan State University and administered by GiveDirectly. RxKeiki Hawaiʻi is a Hawaiʻi Appleseed proposal modeled on the program.
+Rx Kids is led by Michigan State University and administered by GiveDirectly. RxKeiki Hawaiʻi is a proposal from the Hawaiʻi Rx Keiki Workgroup, modeled on the program.
 
 <!--
   Cost estimate table (below, through cost.entire-state.twelve): from the
@@ -432,7 +432,7 @@ Prenatal + 6-month program
 Prenatal + 12-month program
 
 [[cost.note]]
-Universal: figures price payments for every baby born in the state. TANF covers $3,000 for each Medicaid birth, and other public or private dollars cover the rest. Administration, capped at 5 percent of spending in the draft bill, is not included.
+Universal: figures price payments for every baby born in the state. TANF covers $3,000 for each Medicaid birth, and other public or private dollars cover the rest. Administration is not included. The draft bill caps it at 5 percent of spending, unless the Legislature allows more in the first statewide year.
 
 [[cost.hawaii.county]]
 Hawaiʻi County
@@ -480,7 +480,7 @@ $5,058,000
 $9,756,000
 
 [[cost.unidentified.county]]
-Unidentified Counties
+Kauaʻi County
 
 [[cost.unidentified.babies]]
 713
@@ -606,13 +606,13 @@ RxKeiki would be a statewide program run through the Department of Human Service
 Who qualifies
 
 [[bill.1.body]]
-Every pregnant person who lives in Hawaiʻi and is at least 16 weeks along, and every household with a baby under one. There is no income or asset test, no need to be on Medicaid or any other benefit, and no TANF requirement. The state may only verify pregnancy or birth, identity, and residency.
+Every pregnant person who lives in Hawaiʻi and is at least 16 weeks along, and every household with a baby under one, guardians included. There is no income or asset test, no need to be on Medicaid or any other benefit, and no TANF requirement. The state may only verify pregnancy, birth or guardianship, identity, and residency.
 
 [[bill.2.title]]
 What families get
 
 [[bill.2.body]]
-$1,500 once during pregnancy, starting at 16 weeks. Then $500 a month from birth through the sixth month. Six more $500 payments run through the first birthday, as funding allows. Every family gets the same schedule, and the state may adjust the amounts for the cost of living.
+$1,500 once during pregnancy, starting at 16 weeks. Then $500 a month for each baby, from birth through the sixth month. Six more $500 payments run through the first birthday, as funding allows. Every family gets the same schedule, and the state may adjust the amounts for the cost of living.
 
 [[bill.3.title]]
 No strings attached
@@ -636,10 +636,10 @@ Each payment that includes government money also includes at least $1 from a pri
 Who runs it, and how it's checked
 
 [[bill.6.body]]
-The Department of Human Services oversees the program and may contract a nonprofit administrator to enroll families, verify eligibility, issue payments, and guard against fraud, with community groups helping people sign up. Administration is capped at 5 percent of spending. Before each session, DHS reports on enrollment, who is reached, spending by source, administrative costs, private funds raised, and federal approvals.
+The Department of Human Services oversees the program and may contract a nonprofit administrator to enroll families, verify eligibility, issue payments, and guard against fraud, with community groups helping people sign up. Administration is capped at 5 percent of spending, unless the Legislature allows more in the first statewide year. Before each session, DHS reports on enrollment, who is reached, spending by source, administrative costs, private funds raised, and federal approvals.
 
 [[bill.note]]
-If enacted, the program would take effect July 1, 2027. Before the first payment, DHS must file the needed federal plan changes, get written federal guidance, sign an agreement with a nonprofit administrator, confirm the private funds, and publish its financing and benefits-protection plan. The draft leaves the appropriation amounts blank.
+If enacted, the program would take effect July 1, 2027. Before the first payment, DHS must file the needed federal plan changes, seek written federal guidance or approval, sign an agreement with a nonprofit administrator, confirm the private funds, and publish its financing and benefits-protection plan. The whole program depends on funding from the Legislature, and the draft leaves the appropriation amounts blank.
 
 [[endnotes.h2]]
 Sources
