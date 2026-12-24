@@ -27,9 +27,9 @@
       "page": 1,
       "kind": "rect",
       "x": 0,
-      "y": 10.1,
+      "y": 10.35,
       "w": 8.5,
-      "h": 0.9,
+      "h": 0.65,
       "fill": "#253551"
     },
     {
@@ -37,7 +37,7 @@
       "page": 1,
       "kind": "rect",
       "x": 0,
-      "y": 10.1,
+      "y": 10.35,
       "w": 1.4,
       "h": 0.05,
       "fill": "#3C73B9"
@@ -139,10 +139,10 @@
           {
             "name": "Loss $M",
             "data": [
-              33.6,
+              33.1,
               34.5,
-              8.9,
-              6.2
+              8.7,
+              6.5
             ],
             "color": "#253551"
           }
@@ -868,7 +868,7 @@
       "y": 8.55,
       "w": 3.25,
       "z": 16,
-      "md": "**Single parents** are hit hardest: in 2028, 67% lose part of a credit, averaging **$782**.",
+      "md": "**Single parents** are hit hardest: in 2028, 66% lose part of a credit, averaging **$789**.",
       "style": {
         "font": "Poppins",
         "size": 11,
@@ -1042,14 +1042,14 @@
       "id": "t11",
       "page": 1,
       "x": 5.65,
-      "y": 3.95,
-      "w": 2.1,
+      "y": 4,
+      "w": 2.2,
       "z": 6,
-      "md": "$179M",
+      "md": "$114M–$146M",
       "style": {
         "font": "Manrope",
-        "size": 44,
-        "color": "#5B7C9F",
+        "size": 29.33,
+        "color": "#253551",
         "weight": 800,
         "leading": 1,
         "tracking": -1
@@ -1215,7 +1215,7 @@
       "y": 6.52,
       "w": 1.88,
       "z": 8,
-      "md": "In 2028, roughly 182,000–197,000 households would get reduced benefits. Single parents would lose $782 on average.",
+      "md": "In 2028, roughly 183,000–198,000 households would get reduced benefits. Single parents would lose $789 on average.",
       "style": {
         "font": "Poppins",
         "size": 11,
@@ -1246,7 +1246,7 @@
       "y": 7.14,
       "w": 1.88,
       "z": 8,
-      "md": "**Most local families would pay nothing more.** A 9% cap would raise about $67M: $48M residents ($42–53M) and $19M nonresidents ($14–28M).",
+      "md": "**Most local families would pay nothing more.** A 9% cap would raise **[$42–54M from residents]{color=#253551}**, plus $14–28M from nonresidents.",
       "style": {
         "font": "Poppins",
         "size": 11,
@@ -1259,7 +1259,7 @@
       "id": "t24",
       "page": 1,
       "x": 0.7,
-      "y": 10.4,
+      "y": 10.585,
       "w": 7.1,
       "z": 10,
       "md": "**Questions?** Devin Thomas · devin@hiappleseed.org",
@@ -1510,7 +1510,7 @@
       "y": 2.35,
       "w": 1.7,
       "z": 36,
-      "md": "**$33.6M**",
+      "md": "**$33.2M**",
       "style": {
         "size": 15,
         "weight": 700,
@@ -1550,7 +1550,7 @@
       "y": 4.52,
       "w": 2.1,
       "z": 14,
-      "md": "**Estimated FY2027 revenue** under last session’s House bill, rising to **$303M** by FY2031.\n\nUp to **$60M a year** for Hawaiian Home Lands.",
+      "md": "**Estimated FY2027 revenue in total** under last session’s House bill, rising to **$303M** by FY2031.\n\nUp to **$60M a year** for Hawaiian Home Lands.",
       "style": {
         "size": 12.5,
         "color": "#3D4A5C",
@@ -1564,7 +1564,7 @@
       "y": 4.42,
       "w": 2.1,
       "z": 14,
-      "md": "**Less for working families** in 2028 if the credits expire. Ours: **$83.2M** (**{fact:wfc-eitc-loss-2028|$M1}** EITC, **$33.6M** food/excise, **$9.2M** child care). ITEP*: **$94.2M**, EITC and food/excise only.",
+      "md": "**Less for working families** in 2028 if the credits expire. Ours: **$82.8M** (**{fact:wfc-eitc-loss-2028|$M1}** EITC, **$33.2M** food/excise, **$9.2M** child care). ITEP*: **$94.2M**, EITC and food/excise only.",
       "style": {
         "size": 12.5,
         "color": "#3D4A5C",
@@ -1575,10 +1575,10 @@
       "id": "t14",
       "page": 1,
       "x": 5.65,
-      "y": 5.3,
+      "y": 5.118,
       "w": 2.1,
       "z": 14,
-      "md": "2027 estimates; ranges show lower or higher gains. **92%** of the residents’ share is from the top **1%**.\n*Hawaiʻi Appleseed estimate, Census-Forecaster model.*",
+      "md": "**New revenue in 2027**, depending on how large gains are. In all: **$151M–$222M**. **89%** of the residents’ share is from the top **1%**.\n*Hawaiʻi Appleseed estimate, Census-Forecaster model.*",
       "style": {
         "size": 12.5,
         "color": "#3D4A5C",
@@ -1606,7 +1606,7 @@
       "y": 9.2,
       "w": 1.85,
       "z": 39,
-      "md": "**182,000–197,000**",
+      "md": "**183,000–198,000**",
       "style": {
         "size": 16,
         "weight": 700,
@@ -1647,7 +1647,7 @@
       "y": 2.92,
       "w": 2.4,
       "z": 41,
-      "md": "Ours is $83.2M. ITEP’s* $94.2M and the chart omit the CDCTC ($9.2M).",
+      "md": "Ours is $82.8M. ITEP’s* $94.2M and the chart omit the CDCTC ($9.2M).",
       "style": {
         "size": 10.5,
         "color": "#4A5568",
@@ -1661,7 +1661,7 @@
       "y": 7.28,
       "w": 1.88,
       "z": 15,
-      "md": "**CDCTC:** about **16,300** claimants; **$1,031** average loss per household that loses it.",
+      "md": "**CDCTC:** about **16,300** claimants; **$1,030** average loss per household that loses it.",
       "style": {
         "size": 11,
         "color": "#4A5568",
@@ -1673,24 +1673,78 @@
       "id": "t55",
       "page": 1,
       "x": 5.65,
-      "y": 4.46,
-      "w": 1,
+      "y": 4.32,
+      "w": 2.1,
       "z": 16,
-      "md": "**[$130M]{size=17}**\nresidents\n[$113–143M]{color=#4A5568}",
+      "md": "from residents",
       "style": {
-        "font": "Glober"
+        "font": "Barlow",
+        "color": "#253551",
+        "size": 16.67,
+        "leading": 1.2,
+        "weight": 600
       }
     },
     {
       "id": "t56",
       "page": 1,
-      "x": 6.7,
-      "y": 4.46,
-      "w": 1.05,
+      "x": 5.65,
+      "y": 4.62,
+      "w": 2.1,
       "z": 16,
-      "md": "**[$49M]{size=17}**\nnonresidents\n[$37–76M]{color=#4A5568}",
+      "md": "[+ $37–76M]{size=13}",
       "style": {
-        "font": "Glober"
+        "font": "Barlow",
+        "color": "#4D6D8F",
+        "size": 17.33,
+        "leading": 1.2,
+        "weight": 600
+      }
+    },
+    {
+      "id": "t57",
+      "page": 1,
+      "x": 0.7,
+      "y": 9.666,
+      "w": 7.1,
+      "z": 17,
+      "md": "If the credits expire, the lower-income 40% of households would lose **$47M**. Taxing capital gains like paychecks would raise **$114M–$146M** from residents, and those households would pay none of it.",
+      "style": {
+        "font": "Poppins",
+        "color": "#253551",
+        "size": 12.67,
+        "leading": 1.474
+      }
+    },
+    {
+      "id": "t58",
+      "page": 1,
+      "x": 0.7,
+      "y": 10.095,
+      "w": 7.1,
+      "z": 17,
+      "md": "*Hawaiʻi Appleseed estimates, Census-Forecaster model, December 2026. Credits are for 2028, capital gains for 2027.*",
+      "style": {
+        "font": "Poppins",
+        "color": "#4A5568",
+        "size": 10.53,
+        "leading": 1.266
+      }
+    },
+    {
+      "id": "t59",
+      "page": 1,
+      "x": 5.65,
+      "y": 4.838,
+      "w": 2.1,
+      "z": 18,
+      "md": "from nonresidents, less certain",
+      "style": {
+        "font": "Barlow",
+        "color": "#4D6D8F",
+        "size": 14,
+        "leading": 1.2,
+        "weight": 400
       }
     }
   ],
@@ -1718,28 +1772,28 @@
         ],
         [
           "Lowest 20%",
-          "$395",
-          "$29.7M"
+          "$385",
+          "$28.7M"
         ],
         [
           "Second 20%",
-          "$498",
-          "$17.8M"
+          "$458",
+          "$18.7M"
         ],
         [
           "Middle 20%",
-          "$452",
+          "$468",
           "$12.0M"
         ],
         [
           "Fourth 20%",
-          "$510",
-          "$11.4M"
+          "$531",
+          "$11.2M"
         ],
         [
           "Top 20%",
-          "$414",
-          "$12.3M"
+          "$430",
+          "$12.1M"
         ]
       ],
       "style": {
