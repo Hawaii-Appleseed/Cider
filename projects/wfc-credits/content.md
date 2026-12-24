@@ -22,7 +22,7 @@ Saving the Working Families Tax Credit Expansions
 What Hawaiʻi’s working families lose when the 2023 expansions of the state earned income tax credit, the food/excise tax credit and the child and dependent care tax credit expire after 2027, and what renewing them would cost.
 
 [[ha-est-meta.p-1]]
-Hawaiʻi Appleseed · Model run December 4, 2026 · Tax years 2028 to 2031
+Hawaiʻi Appleseed · Model run December 23, 2026 · Tax years 2028 to 2031
 
 [[ha-est-stat-label.div-1]]
 in **lost credits** for working families in 2028 (give or take about $1 million), which is also what renewing them would cost the state.
@@ -52,7 +52,7 @@ What Families Lose
 WHEN THE EXPANSIONS EXPIRE,
 
 [[ha-est-section-inner.p-1]]
-The food/excise credit’s amounts and income limits are not adjusted for inflation. As wages rise, fewer households qualify for the credit, and its value decreases. At its current level of expansion, the credit would provide $54 million in 2028 and $50 million in 2031. The state earned income tax credit follows the federal credit, which does increase with inflation.
+The food/excise credit’s amounts and income limits are not adjusted for inflation. As wages rise, fewer households qualify for the credit, and its value decreases. At its current level of expansion, the credit would provide $54 million in 2028 and $51 million in 2031. The state earned income tax credit follows the federal credit, which does increase with inflation.
 
 [[ha-est-figcap.p-2]]
 Figure 1. Credit Dollars Working Families Lose Each Year, Hawaiʻi (2028 to 2031)
@@ -91,19 +91,19 @@ THE LOSS FALLS HARDEST ON FAMILIES WITH CHILDREN
 Figure 2. Average Loss per Household That Loses a Credit, by Family Type, Hawaiʻi (Tax Year 2028)
 
 [[ha-est-hbar-val.span-1]]
-$782
+$789
 
 [[ha-est-hbar-cat.div-1]]
 Couple with children
 
 [[ha-est-hbar-val.span-2]]
-$772
+$797
 
 [[ha-est-hbar-val.span-3]]
-$131
+$122
 
 [[ha-est-hbar-val.span-4]]
-$184
+$191
 
 [[ha-est-source.p-3]]
 Source: Hawaiʻi Appleseed estimates, Census-Forecaster tax model; tax year 2028.
@@ -115,7 +115,7 @@ Table 3. Loss by Family Type, Tax Year 2028
 Table 4. Loss by Fifth of Households, Tax Year 2028
 
 [[ha-est-source.p-4]]
-Households are ranked by the combined income of everyone in them. Many Hawaiʻi households include several tax filers, so a grown child or grandparent with a low income can qualify on their own return in a household near the top of the ranking; that is why 30 percent of the top fifth lose some credit.
+Households are ranked by the combined income of everyone in them. Many Hawaiʻi households include several tax filers, so a grown child or grandparent with a low income can qualify on their own return in a household near the top of the ranking; that is why 29 percent of the top fifth lose some credit.
 
 [[ha-est-section-inner.h2-4]]
 More Families in Poverty
@@ -124,7 +124,7 @@ More Families in Poverty
 LOSING THE EXPANSIONS DEEPENS POVERTY
 
 [[ha-est-section-inner.p-3]]
-These figures use the Census Bureau’s Supplemental Poverty Measure, which counts tax credits and public benefits as income and adjusts for Hawaiʻi’s cost of living. Because the counts come from a survey sample, they are rounded to the nearest hundred and carry a wide margin of error, with a 90 percent range of 3,200 to 5,200 people and 1,200 to 2,400 children (Table 8). The count is the average over 2,000 simulations of which families claim each credit and what each family spends on medical care, so it does not hinge on any one household near the line. The estimate is static and does not count parents who leave work when the credit shrinks, which the model’s separate analysis of the state earned income tax credit finds would add to the total.
+These figures use the Census Bureau’s Supplemental Poverty Measure, which counts tax credits and public benefits as income and adjusts for Hawaiʻi’s cost of living. Because the counts come from a survey sample, they are rounded to the nearest hundred and carry a wide margin of error, with a 90 percent range of 3,200 to 4,900 people and 1,200 to 2,100 children (Table 8). The count is the average over 2,000 simulations of which families claim each credit and what each family spends on medical care, so it does not hinge on any one household near the line. The estimate is static and does not count parents who leave work when the credit shrinks, which the model’s separate analysis of the state earned income tax credit finds would add to the total.
 
 [[ha-est-section-inner.h2-5]]
 How These Estimates Are Calculated
@@ -187,7 +187,7 @@ All three expansions were temporary. Act 163 is repealed on December 31, 2027, a
 The state earned income tax credit stays refundable, but at 20 percent of the federal credit.
 
 [[ha-est-section-inner.p-txt-6]]
-working families will receive about $83 million less in tax year 2028, with {fact:wfc-eitc-loss-2028} coming from the state earned income tax credit, $33.6 million from the food/excise tax credit and $9.2 million from the child and dependent care tax credit. Renewing all three would cost the state the same amount, about $335 million over tax years 2028 to 2031.[^n5-hawaii-appleseed-forecast]
+working families will receive about $83 million less in tax year 2028, with {fact:wfc-eitc-loss-2028} coming from the state earned income tax credit, $33.2 million from the food/excise tax credit and $9.2 million from the child and dependent care tax credit. Renewing all three would cost the state the same amount, about $334 million over tax years 2028 to 2031.[^n5-hawaii-appleseed-forecast]
 
 [[ha-est-section-inner.p-txt-7]]
 Sampling error puts the 2028 loss within about $1 million either way (Table 8).
@@ -199,13 +199,13 @@ State earned income tax credit
 Food/excise tax credit
 
 [[ha-est-section-inner.p-txt-8]]
-and on the lowest incomes. Among the 20 percent of households with the lowest incomes, 76 percent would lose part of a credit in 2028, an average of $395 each, and that group would take 36 percent of the total loss. Single-parent households that lose part of a credit give up the most, an average of $782 each, as Figure 2 shows.
+and on the lowest incomes. Among the 20 percent of households with the lowest incomes, 76 percent would lose part of a credit in 2028, an average of $385 each, and that group would take 35 percent of the total loss. Single-parent households that lose part of a credit give up more, an average of $789 each, as Figure 2 shows.
 
 [[ha-est-section-inner.p-txt-9]]
-in 2028: families below the poverty line would fall a combined $20 million further short of it, and an estimated 4,200 more people would drop below the line, about 1,800 of them children. The state poverty rate rises from 10.7 percent to 11.0 percent, and for single parents and their children from 21.8 percent to 22.5 percent.
+in 2028: families below the poverty line would fall a combined $20 million further short of it, and an estimated 4,000 more people would drop below the line, about 1,600 of them children. The state poverty rate rises from 11.0 percent to 11.3 percent, and for single parents and their children from 22.2 percent to 22.9 percent.
 
 [[ha-est-section-inner.p-txt-10]]
-with Hawaiʻi households from the Census Bureau’s 2024 American Community Survey, which records the age and relationship of each household member, and it grows their incomes forward using Congressional Budget Office projections. It then calculates the federal earned income tax credit for each household, adjusted to match IRS counts of Hawaiʻi claimants, and uses the statute’s own schedules to calculate each state credit under both laws. For the child and dependent care tax credit, it uses what families with young children spend on child care in four years of the Census Bureau’s Current Population Survey, with the share of families who pay for care at each income level set from IRS records of the federal child care credit.
+with Hawaiʻi households from the Census Bureau’s 2024 American Community Survey, which records the age and relationship of each household member, and it grows their incomes forward using Congressional Budget Office projections. It places each child on a tax return with a parent when the survey shows who the parent is, including a grandchild who lives with a parent and grandparent, and it then calculates the federal earned income tax credit for each household, adjusted to match IRS counts of Hawaiʻi claimants, and uses the statute’s own schedules to calculate each state credit under both laws. For the child and dependent care tax credit, it uses what families with young children spend on child care in four years of the Census Bureau’s Current Population Survey, with the share of families who pay for care at each income level set from IRS records of the federal child care credit.
 
 [[ha-est-section-inner.p-txt-11]]
 Because not every eligible household claims a credit, the model sets how many do by matching what the Department of Taxation actually paid, using the latest year the Department reports for each credit, which is 2024 for the state earned income tax credit (the new credit claimed that year)[^n6-hawaii-department-of]
@@ -214,7 +214,7 @@ Because not every eligible household claims a credit, the model sets how many do
 and 2023 for the food/excise and child and dependent care credits.[^n7-hawaii-department-of]
 
 [[ha-est-section-inner.p-txt-13]]
-The model then keeps that claim rate the same in every later year. As a test, the same rate applied to 2022, before the expansion, comes within 2 percent of what the Department paid for the food/excise credit that year under the old table, and within 1 percent of what it paid for the child and dependent care credit under the old limits (Table 5).
+The model then keeps that claim rate the same in every later year, and it holds the number of earned income tax credit claimants at the IRS count of Hawaiʻi returns, about the same in every year. History cannot yet say whether that is right: claims have been flat since 2022, but they fell 1 to 3 percent a year before the pandemic, and if that decline resumed, the later-year earned income tax credit figures here would be too high. As a test, the same rate applied to 2022, before the expansion, comes within 4 percent of what the Department paid for the food/excise credit that year under the old table, and within 1 percent of what it paid for the child and dependent care credit under the old limits (Table 5).
 
 [[ha-est-downloads.li-txt-1]]
 : standard errors and 90 percent ranges for the loss and household figures (Table 8)
@@ -244,17 +244,17 @@ The model then keeps that claim rate the same in every later year. As a test, th
 $83 million
 
 [[ha-est-stat-num.div-2]]
-189,000
+190,000
 
 [[ha-est-stat-num.div-3]]
-$782
+$789
 
 [[sources]]
 [n1-hawaii-state-legislature]: Hawaiʻi State Legislature, Act 163, Session Laws of Hawaiʻi 2023, §§2, 3 and 5 (repeal and reenactment on December 31, 2027).
 [n2-hawaii-revised-statutes]: Hawaiʻi Revised Statutes §235-55.75, refundable earned income tax credit; as amended by Act 114 (2022) and Act 163 (2023). — https://law.justia.com/codes/hawaii/title-14/chapter-235/section-235-55-75/
 [n3-hawaii-revised-statutes]: Hawaiʻi Revised Statutes §235-55.85, refundable food/excise tax credit; tables before and after Act 163. — https://law.justia.com/codes/hawaii/title-14/chapter-235/section-235-55-85/
 [n4-hawaii-state-legislature]: Hawaiʻi State Legislature, HB 2306 (2026), which would have extended the Act 163 expansions; not enacted. Its companion, SB 3125, became Act 24 without the extension. — https://www.capitol.hawaii.gov/session/measure_indiv.aspx?billtype=HB&billnumber=2306&year=2026
-[n5-hawaii-appleseed-forecast]: Hawaiʻi Appleseed, `chain/forecast_working_family_credits.py`, Census-Forecaster model, run published December 4, 2026 (commit `df56373`). — https://github.com/Hawaii-Appleseed/Census-Forecaster/blob/main/chain/forecast_working_family_credits.py
+[n5-hawaii-appleseed-forecast]: Hawaiʻi Appleseed, `chain/forecast_working_family_credits.py`, Census-Forecaster model, run published December 23, 2026 (commit `3075a1b`). — https://github.com/Hawaii-Appleseed/Census-Forecaster/blob/main/chain/forecast_working_family_credits.py
 [n6-hawaii-department-of]: Hawaiʻi Department of Taxation, “Earned Income Tax Credit Report, Tax Year 2024” (Act 107, SLH 2017), December 2025, Tables 1 to 4. — https://files.hawaii.gov/tax/stats/stats/act107_2017/act107_earnedincome_txcredit_2024.pdf
 [n7-hawaii-department-of]: Hawaiʻi Department of Taxation, “Tax Credits Claimed by Hawaiʻi Taxpayers,” Tax Years 2022 and 2023, Tables A-1 and A-2. — https://tax.hawaii.gov/stats/
 [n8-hawaii-revised-statutes]: Hawaiʻi Revised Statutes §235-55.6, child and dependent care tax credit; subsection (c) as amended by Act 163 (2023), repealed and reenacted on December 31, 2027. — https://data.capitol.hawaii.gov/hrscurrent/Vol04_Ch0201-0257/HRS0235/HRS_0235-0055_0006.htm
