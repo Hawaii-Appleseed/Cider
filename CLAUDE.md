@@ -723,9 +723,9 @@ Rules that bite:
   branch `facts-export` (the hub is private on the free plan, so it never gets
   the org's App secrets, but it holds the Access token), and ten minutes later
   `facts-from-hub.yml` here (public: it gets the App) runs
-  `tools/ledger_from_hub.py` over them and pushes the branch `hub-facts`, which
-  `hub-facts.yml` turns into a pull request that merges itself when the gate
-  passes. A hand edit here is
+  `tools/ledger_from_hub.py` over them, pushes the branch `hub-facts` and opens
+  its pull request, which merges itself when the gate passes. The App opens it
+  (it needs "Pull requests: read and write"), and a run that cannot goes red. A hand edit here is
   overwritten by the next sync, and one that removes a fact makes the sync
   refuse until it is put back.
 
