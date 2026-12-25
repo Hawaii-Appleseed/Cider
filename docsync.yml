@@ -407,11 +407,11 @@ bindings:
         - projects/tfc-2027-priorities/body.slotted.html
         - projects/tfc-2027-priorities/votes.json
 
-  # UHERO's draft "On Hawaiʻi's Tax System" (Oct 6, 2026) — a 6-page plain-language
-  # summary in Tax Fairness Coalition branding. Layout, hooks and build copied
-  # from retitc; palette and fonts from tfc-2027-priorities.
+  # UHERO's final "On Hawaiʻi's Tax System" (Nov 21, 2026) — a cover and three pages, a
+  # plain-language summary in Tax Fairness Coalition branding. Layout, hooks and build
+  # copied from retitc; palette and fonts from tfc-2027-priorities.
   - id: uhero-trc-summary
-    name: "UHERO draft report on Hawaiʻi's tax system: TFC summary"
+    name: "UHERO report on Hawaiʻi's tax system: TFC summary"
     hub: true
     content: projects/uhero-trc-summary/content.md
     editability: strict

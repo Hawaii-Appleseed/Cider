@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UHERO's draft "On Hawaiʻi's Tax System" — a 6-page summary, Tax Fairness
+"""UHERO's final "On Hawaiʻi's Tax System" — cover and three pages, Tax Fairness
 Coalition branding.
 
 Structure, hooks and build pipeline are copied from projects/retitc (a paged
@@ -9,8 +9,8 @@ set used by projects/tfc-2027-priorities: the green-slate palette
 (#52796F / #354F52 / #2F3E46 / #84A98C / #CAD2C5) and Manrope + Poppins.
 
 It describes and does not advise. Every figure was checked against the text of
-UHERO's draft (October 6, 2026); page numbers in content.md are the draft's
-printed page numbers. The one chart's numbers (UHERO Figure 10.1, p. 160) are
+UHERO's final report (November 21, 2026); page numbers in content.md are its
+printed page numbers. The one chart's numbers (UHERO Figure 9.12, p. 243) are
 DATA constants below, not read from a file, so nothing needs declaring under
 `editor.engine` in docsync.yml.
 """
@@ -66,8 +66,8 @@ STRIPE = "#F4F6F4"         # alternate rows of Table 1
 
 CHART_W_IN = 7.2
 
-# --- DATA — UHERO Figure 10.1 (p. 160): yearly gain per household, 2027 ------
-DECILE_GAIN = [156, 190, 263, 348, 414, 461, 501, 560, 590, 729]
+# --- DATA — UHERO final report, Figure 9.12 (p. 243): yearly gain per household -
+DECILE_GAIN = [177, 251, 290, 398, 487, 490, 555, 569, 642, 754]
 DECILE_LABELS = ["Lowest", "2", "3", "4", "5", "6", "7", "8", "9", "Highest"]
 
 # Table 1 is a real table (layout.json `tables`, id "swaps", flow). This is what
@@ -75,33 +75,35 @@ DECILE_LABELS = ["Lowest", "2", "3", "4", "5", "6", "7", "8", "9", "Highest"]
 # the table moved into layout.json — so it is the whole table, and the editor
 # seeds it into that copy's layout.json the first time anyone touches it.
 SWAPS_DEFAULT = {"header": True, "headerFill": "#354F52", "headerColor": "#FFFFFF",
-                 "band": "#F4F6F4", "colw": [47, 53],
+                 "band": "#F4F6F4", "colw": [27.5, 25.5, 14, 33],
                  "rows": [
-             ["The change", "The make-up change"],
-             ["No GET on groceries", "Raise all income-tax rates by the same percentage"],
-             ["No GET on groceries", "Cut the food/excise tax credit"],
-             ["Tax long-term capital gains like regular income", "Lower the top three income-tax rates"],
-             ["Raise the top income-tax rate by 1 point", "Lower the bottom three rates, or enlarge the food/excise credit"],
-             ["Exempt long-term capital gains from tax", "Raise the top three income-tax rates"],
-             ["Raise the GET rate by half a point", "Lower all income-tax rates by the same percentage"]]}
+             ["The change", "The make-up change", "Total paid", "Average household a year"],
+             ["Raise the general excise tax (GET) from 4% to 4.5%", "Cut all income-tax rates about 27%", "−$234.0M", "Bottom four tenths lose $185 to $257. Top tenth gains $10,389."],
+             ["Raise owner-occupied property tax 1% (example)", "Cut income-tax rates 0.4% and state aid to counties", "−$5.3M", "Income-tax side only: under $1 at the bottom, $219 at the top."],
+             ["Raise the hotel tax (TAT) by 1 point", "Cut all income-tax rates about 2.7%", "+$9.1M", "Income-tax side only: under $1 at the bottom, $1,210 at the top."],
+             ["Raise the top income-tax rate from 13% to 14%", "Cut the bottom three rates 6.6%", "+$31.2M", "Bottom nine tenths gain $1 to $84. Top tenth loses $1,351."],
+             ["Raise the top income-tax rate from 13% to 14%", "Make the food/excise credit about 40% larger", "+$32.6M", "Bottom three tenths gain $49 to $76. Top tenth loses $1,464."],
+             ["Take the GET off groceries", "Raise all income-tax rates about 12%", "+$106.8M", "Bottom seven tenths gain $61 to $289. Top tenth loses $3,229."],
+             ["Take the GET off groceries", "Raise the hotel tax 4.6 to 4.8 points", "Large increase", "Grocery savings only: $177 at the bottom, $754 at the top."]]}
 
 # The chapter-by-chapter table is a real table too (layout.json `tables`, id
 # "chapters", flow), drawn from this default while a stored copy has none. The
-# "In the draft" column links to the first page of the chapter in UHERO's PDF:
-# a PDF page is the draft's printed page + 2 (a cover and a roman-numeral
-# contents page come first), so printed p. 26 is #page=28.
-_PDF = "https://files.hawaii.gov/tax/stats/trc/docs2025/2026-10-08_UHERO_draft_report.pdf"
+# "Pages" column links to the first page of the chapter in UHERO's PDF:
+# a PDF page is the report's printed page + 2 (a cover and a roman-numeral
+# contents page come first), so printed p. 25 is #page=27.
+_PDF = ("https://files.hawaii.gov/tax/stats/trc/docs2025/"
+        "2026-11-24-UHERO-Final-Report-2026-11-21.pdf")
 CHAPTERS_DEFAULT = {"header": True, "headerFill": "#354F52", "headerColor": "#FFFFFF",
                     "band": "#F4F6F4", "colw": [22, 62, 16],
                     "rows": [
-             ["Chapter", "What the draft finds", "In the draft"],
-             ["**2 · Individual income tax**", "Higher earners pay a larger share of their income in Hawaiʻi's individual income tax, which brought in $3.29 billion in fiscal 2025, and Act 24 adds a 13 percent top rate above $500,000 for single filers (pp. 3, 28, 35).", f"[pp. 26–55]({_PDF}#page=28)"],
-             ["**3 · General excise tax**", "The general excise tax is the state's largest, at $4.63 billion or 40.4 percent of fiscal 2025 collections, and because it applies to sales between businesses it can pile up at each stage of production (pp. 3, 56, 60).", f"[pp. 56–72]({_PDF}#page=58)"],
-             ["**4 · Visitors and tourism**", "Taxing visitors can help residents, but only if residents are paid back for the share they also pay; the hotel and vacation-rental tax, for example, raised $816.2 million in fiscal 2025 (pp. 73–74, 77).", f"[pp. 73–85]({_PDF}#page=75)"],
-             ["**5 · Property and real estate**", "Hawaiʻi homeowners pay 0.29 percent of their home value in property tax, the lowest rate of the 50 states and well below the 0.90 percent national figure, and only the counties may set it (pp. 87–88).", f"[pp. 86–99]({_PDF}#page=88)"],
-             ["**6 · Business taxes**", "The corporate income tax raised $400.4 million net in fiscal 2025, and UHERO says a large rate cut could raise total revenue once the effects on other taxes are counted, although that rests on 2010 data (pp. 101, 107).", f"[pp. 100–117]({_PDF}#page=102)"],
-             ["**7 · Wealth and estates**", "UHERO considers an annual wealth tax unlikely to raise much revenue if Hawaiʻi acts alone, while estate tax collections swing widely, reaching $405.8 million in fiscal 2025 including a one-time $315 million payment (pp. 118, 120).", f"[pp. 118–132]({_PDF}#page=120)"],
-             ["**8 · Tax credits**", "Credits work like spending, and taxpayers claimed $621.3 million of them in 2023, while 72 percent of what individuals claimed in solar credits went to filers earning $100,000 or more (pp. 133, 147).", f"[pp. 133–156]({_PDF}#page=135)"]]}
+             ["Chapter", "What the report finds", "Pages"],
+             ["**2 · Individual income tax**", "Higher earners pay a bigger share of income, and a 13 percent top rate starts in 2027. The tax brought in $3.29 billion in fiscal 2025 (pp. 4, 25).", f"[pp. 25–56]({_PDF}#page=27)"],
+             ["**3 · General excise tax**", "The GET is Hawaiʻi's biggest tax and also applies to sales between businesses: $4.63 billion in fiscal 2025, 40.4 percent of state taxes (p. 57).", f"[pp. 57–80]({_PDF}#page=59)"],
+             ["**4 · Visitors and tourism**", "Paying residents back for higher prices is fairly easy, and for effects on jobs and wages it is much harder (p. 83). The hotel and rental tax brought in $816.2 million in fiscal 2025 (p. 81).", f"[pp. 81–104]({_PDF}#page=83)"],
+             ["**5 · Property and real estate**", "Homeowners pay the lowest property tax rate in the country: 0.29 percent of home value, against 0.90 percent nationwide. Only the counties can set it (p. 105).", f"[pp. 105–134]({_PDF}#page=107)"],
+             ["**6 · Business taxes**", "The corporate income tax raised $400.4 million net in fiscal 2025 (p. 135). A large rate cut could possibly raise total revenue, but the only Hawaiʻi estimate uses 2010 data and does not settle it (p. 145).", f"[pp. 135–158]({_PDF}#page=137)"],
+             ["**7 · Wealth and estates**", "UHERO thinks an annual wealth tax is unlikely to raise much if Hawaiʻi acts alone (p. 172). Estate tax collections swing: $405.8 million in fiscal 2025, including one $315 million payment (p. 159).", f"[pp. 159–176]({_PDF}#page=161)"],
+             ["**8 · Tax credits**", "Credits are spending by another name: $621.3 million claimed in 2023 (p. 177). For the solar credit, 72 percent of what individuals claimed went to filers earning $100,000 or more (p. 189).", f"[pp. 177–212]({_PDF}#page=179)"]]}
 
 
 def decile_spec() -> dict:
@@ -355,7 +357,7 @@ html = f"""<!DOCTYPE html>
   .box-p b {{ color:{INK}; }}
   .ds-graphic {{ margin-top:8px; }}
 
-  /* Table 1, the six swaps: a real table (L.flow_table), so the layout's own
+  /* Table 1, the seven swaps: a real table (L.flow_table), so the layout's own
      fills and borders apply; this adds only the type */
   table.ds-flow {{ margin:8px 0 0; border-bottom:1px solid {PRIMARY_DARK}; }}
   table.ds-flow th {{ font-family:Barlow, sans-serif; font-size:13.5px; font-weight:700;

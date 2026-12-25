@@ -38,9 +38,9 @@ test.describe('uhero-trc-summary: the table and charts edit', () => {
                after: $('out').contentDocument.querySelectorAll('[data-el="table.swaps"] tr').length,
                unseeded: $('out').contentDocument.querySelector('[data-el="table.swaps"]').hasAttribute('data-unseeded') };
     });
-    expect(r.before).toEqual({ rows: 7, unseeded: true });
+    expect(r.before).toEqual({ rows: 8, unseeded: true });
     expect(r.seeded).toEqual(['swaps']);
-    expect(r.after).toBe(6);
+    expect(r.after).toBe(7);
     expect(r.unseeded).toBe(false);
   });
 

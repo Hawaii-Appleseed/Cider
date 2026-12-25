@@ -55,12 +55,12 @@ test.describe('arranging', () => {
     // inside it once placed: the words dropped by that margin on pick-up.
     await gotoEditor(page, '?project=uhero-trc-summary');
     const r = await inEditor(page, async (d, h) => {
-      const w0 = h.words('para.groc.pay.p');
-      setSel(d, ['para.groc.pay.p']);
+      const w0 = h.words('para.about.works.p1');
+      setSel(d, ['para.about.works.p1']);
       nudgeSel(d, [0, 0.1]);
-      const live = h.words('para.groc.pay.p');
+      const live = h.words('para.about.works.p1');
       await render(); await h.settle();
-      return { w0, live, w1: h.words('para.groc.pay.p') };
+      return { w0, live, w1: h.words('para.about.works.p1') };
     });
     expect(near(r.live.y - r.w0.y, 0.1), `in hand: words moved ${r.live.y - r.w0.y}`).toBe(true);
     expect(near(r.w1.y - r.w0.y, 0.1), `rendered: words moved ${r.w1.y - r.w0.y}`).toBe(true);
