@@ -15,43 +15,43 @@
 -->
 
 [[title]]
-UHERO's draft report "On Hawaiʻi's Tax System": a plain-language summary
+UHERO's final report "On Hawaiʻi's Tax System": a plain-language summary
 
 [[cover.pill]]
-DRAFT REPORT · NOT FINAL
+FINAL REPORT · NOVEMBER 21, 2026
 
 [[cover.h1]]
-What UHERO's draft says about Hawaiʻi's tax system
+What UHERO's report says about Hawaiʻi's tax system
 
 [[cover.deck]]
-UHERO, a University of Hawaiʻi research group, wrote a **draft** report for the Hawaiʻi Tax Review Commission, dated October 6, 2026. It explains how the state's main taxes work and tests six tax **swaps**: one tax goes down and another goes up to make up the money. It does not say which to choose. Its only recommendation is about data.[^uhero]
+UHERO, a University of Hawaiʻi research group, has finished its report for the Hawaiʻi Tax Review Commission, dated November 21, 2026. It explains how the state's main taxes work and estimates seven tax **swaps**, where one tax goes up and another goes down so the state collects the same amount. It does not recommend any of them.[^uhero]
 
 [[cover.figures.h]]
 KEY FACTS
 
 [[cover.fig.a.n]]
-0
+$10,389
 
 [[cover.fig.a.l]]
-TAX POLICY RECOMMENDATIONS: "NONE OF THESE REFORMS IS A RECOMMENDATION" (P. 158)
+WHAT THE TOP TENTH GAINS A YEAR IF A HIGHER EXCISE TAX CUTS INCOME TAX. THE BOTTOM FOUR TENTHS LOSE (P. 237)
 
 [[cover.fig.b.n]]
-6
+7
 
 [[cover.fig.b.l]]
-TAX SWAPS THE FINAL REPORT WILL ESTIMATE (P. 161)
+TAX SWAPS ESTIMATED. UHERO RECOMMENDS NONE (P. 213)
 
 [[cover.fig.c.n]]
-$267.4M
+$295M
 
 [[cover.fig.c.l]]
-WHAT STOPPING THE GROCERY TAX WOULD COST EACH YEAR (STATE AND COUNTIES, 2027): UHERO'S ONE ESTIMATE (P. 158)
+YEARLY COST OF TAKING THE EXCISE TAX OFF GROCERIES, BEFORE PEOPLE RESPOND (STATE AND COUNTIES, P. 240)
 
 [[cover.dates.h]]
 WHAT HAPPENS NEXT
 
 [[cover.dates.p]]
-**October 28:** the full Commission discusses the draft. **December 21, 2026:** final report due. Comments can go to **tax.research@hawaii.gov**.
+**The Commission's own report goes to the 2027 Legislature,** whose session opens January 20. It makes eight recommendations and suggests more study of a half-point increase in the general excise tax. It advises against a state wealth tax and, for now, against raising the hotel tax again (Commission report, pp. 1–3).[^trc]
 
 [[cover.contents.h]]
 INSIDE
@@ -69,28 +69,28 @@ Chapter by chapter: income tax to credits (pp. 4–5)
 The one recommendation, and what it means for tax fairness (p. 6)
 
 [[cover.source]]
-Summary prepared for the Tax Fairness Coalition from UHERO's draft; "p. N" is the draft's printed page number. The meeting dates and comment address come from the Coalition, not from the draft.
+Summary prepared for the Tax Fairness Coalition from UHERO's final report. "p. N" is that report's printed page number unless the Commission's report is named.
 
 [[cover.stamp]]
-Not reviewed or endorsed by UHERO or the Tax Review Commission. Figures are preliminary and may change in the final report.
+Not reviewed or endorsed by UHERO or the Tax Review Commission. The swap figures are model estimates for 2027.
 
 [[about.eyebrow]]
-THE SWAPS AND THE ONE ESTIMATE
+THE SWAPS AND WHO PAYS
 
 [[about.h1]]
-Six swaps, one estimate
+Seven swaps, and who gains
 
 [[about.sub]]
-Bottom line: UHERO tests swaps and does not say which to pick. Only groceries has a price so far.
+Bottom line: each swap has winners and losers, and UHERO does not say which to pick.
 
 [[about.works.p1]]
-A swap pairs two changes. One changes a tax. The other makes up the money, so the state's main spending pool, the **General Fund**, ends 2027 at the same level. UHERO calls that **revenue-neutral**. Counties can still gain or lose (p. 2). Results for the swaps are due in the final report (p. 158).[^uhero-swaps]
+A swap raises one tax and cuts another so that the state collects the same amount in 2027. UHERO calls that **revenue-neutral**. Counties are not protected and can lose money (pp. 2, 236). The results count how people respond, including high-income households that move away (p. 236).[^uhero-swaps]
 
 [[about.model.p]]
 The numbers come from a computer model of Hawaiʻi households. It uses Census survey data, fills gaps with IRS records, and lets people change how much they earn or report. For now, no one moves away and visitors spend the same. **Results for the swaps are not out yet. They are due in the final report** (p. 158).
 
 [[about.pairs.h]]
-THE SIX TAX SWAPS (P. 161)
+THE SEVEN TAX SWAPS, IN UHERO'S ORDER (PP. 236–250)
 
 [[about.also.h]]
 ALSO TO BE ESTIMATED IN THE FINAL REPORT (P. 161)
@@ -105,7 +105,7 @@ TERMS USED HERE
 **GET:** Hawaiʻi's broad tax on business sales. The state rate is 4 percent on most activity, plus 0.5 percent for counties. Businesses cannot deduct their costs (p. 56). **AGI:** adjusted gross income, roughly income before deductions. **Refundable credit:** pays you even if you owe no tax. **DOTAX:** the state Department of Taxation.
 
 [[about.foot]]
-**Source:** UHERO draft report, chapters 1, 3 and 10 (pp. 1–2, 56, 65–66, 158–161).
+**Source:** UHERO final report, chapters 1, 3 and 9 (pp. 2, 57, 76, 236–250).
 
 [[groc.eyebrow]]
 THE ONE ESTIMATE SO FAR
@@ -117,16 +117,16 @@ What stopping the tax on groceries would do
 Bottom line: it saves the average household about $419 a year, and costs the state $233 million.
 
 [[groc.lead]]
-UHERO's one estimate asks what happens if Hawaiʻi stops taxing **groceries**. They now carry the **general excise tax (GET)**, a broad tax on business sales: 4 percent on most activity, plus 0.5 percent for counties (p. 56). The state and counties would lose **$267.4 million** a year, before counting the tax households pay when they spend their savings (p. 158). The average household would save about **$419 a year** (p. 159).[^uhero-groceries]
+**Groceries** carry the GET, a broad tax on business sales: 4 percent on most final sales, plus 0.5 percent for counties (p. 57). Taking it off groceries would cost about **$295 million** a year before people respond, $262.6 million from the state and $32.8 million from the counties (pp. 240, 243).[^uhero-groceries]
 
 [[groc.chart.h]]
 What a household saves each year, by income group
 
 [[groc.chart.desc]]
-Bar chart of the yearly savings per household from exempting groceries, for ten income groups from lowest to highest, rising from 156 dollars to 729 dollars.
+Bar chart of the yearly savings per household from exempting groceries, for ten income groups from lowest to highest, rising from 177 dollars to 754 dollars.
 
 [[groc.chart.note]]
-Ten equal groups of households. Net of GET paid on extra spending. Draft Figure 10.1, p. 160.
+Ten equal groups of households, if stores pass on the full cut. Net of GET on added spending. Figure 9.12, p. 243.
 
 [[groc.read.h]]
 WHAT IT MEANS
@@ -138,7 +138,7 @@ The average household saves about **$419 a year**. Richer households save more d
 WHO PAYS DEPENDS ON THE MAKE-UP TAX
 
 [[groc.pay.p]]
-If income taxes rise to cover what residents save, residents as a group break even, but they also cover the $53.3 million visitors save (p. 1). Some households still lose: in UHERO's example, $400 saved on groceries and $500 more in income tax leaves a household $100 worse off (p. 161). UHERO assumes stores cut prices by the full tax. No one knows if they would; studies from Germany and Spain found most did, not all (pp. 66, 160).
+Visitors would get about $44 million of the state's $263 million, and if stores pass on only 70 percent of the cut, $79 million stays with store owners and suppliers (pp. 1, 76). Counties would lose about $30 million that neither grocery swap replaces (p. 2).
 
 [[groc.foot]]
 **Source:** UHERO draft report, section 3.4 (pp. 65–66) and Figure 10.1 (p. 160); UHERO labels them preliminary.
@@ -147,10 +147,10 @@ If income taxes rise to cover what residents save, residents as a group break ev
 CHAPTER BY CHAPTER
 
 [[ch.h1.a]]
-What the draft finds
+What the report finds
 
 [[ch.sub.a]]
-Chapters 2 to 8. Each row links to those pages of the draft.
+Chapters 2 to 8. Each row links to those pages of the report.
 
 [[ch2.h]]
 CH. 2 · INDIVIDUAL INCOME TAX (PP. 26–55)
@@ -228,37 +228,37 @@ Bottom line: tax credits are spending by another name: $621 million in 2023.
 People claimed **$621.3 million** of credits in 2023. About $243 million avoided double taxation, $218 million gave targeted relief (such as the earned income and food/excise credits), and $152 million aimed to change behavior (p. 133). The **solar credit** ($100.1 million claimed) returns about 71 cents of benefit to Hawaiʻi residents per net state dollar, or $1.95 counting global climate benefits (p. 142). 72 percent of individual claims went to people earning $100,000 or more (p. 147). Act 24 now caps the credit at $40 million a year, bars high earners from 2027, and ends it after 2029 (p. 143). The **film credit** ($43.5 million claimed) brings back an estimated 30 to 50 cents in tax per dollar, a net loss of $19 to $27 million (pp. 148–149).
 
 [[ch.foot.b]]
-Chapter 9, "Other matters," is a placeholder for the final report (p. 157). Fiscal 2025 ended in June 2025.
+Chapter 9 has the swaps, covered on page 2 of this summary. Fiscal 2025 ended in June 2025.
 
 [[end.eyebrow]]
-THE ONE RECOMMENDATION, AND WHAT IT MEANS
+READING THE RESULTS
 
 [[end.h1]]
-Data first, and what to watch
+Who gains, and what to watch
 
 [[end.sub]]
-Bottom line: the one real recommendation is better data. The swaps leave out options that raise new money.
+Bottom line: every swap leaves state revenue level, so the question is who pays.
 
 [[rec.h]]
-CH. 11 · THE ONE RECOMMENDATION (P. 162)
+CH. 10 · WHAT BETTER DATA COULD SHOW (PP. 253–256)
 
 [[rec.p]]
-UHERO's only recommendation is about data, not taxes: link tax returns with earnings and benefit records for the same households over time, with clear sharing rules and easier access for researchers (p. 162). Names would be removed, only trained researchers would get access, and results would be checked before release (p. 163). One payoff: learning how many eligible families miss tax credits because they do not file a return (p. 163).[^uhero-rec]
+UHERO says most of its evidence on how people respond to taxes comes from other places (p. 253). If the state wants estimates based on Hawaiʻi households, tax returns would need to be linked with earnings and benefit records under written rules (p. 254). Names would be turned into codes, only trained researchers would get access, and results would be checked before release (pp. 254–255). One payoff would be an estimate of how many eligible families miss tax credits because they do not file a return (p. 254).[^uhero-rec]
 
 [[fair.h]]
 WHAT THIS MEANS FOR TAX FAIRNESS
 
 [[fair.note]]
-These are the Coalition's observations on the draft, not UHERO's. Nothing below is scored by UHERO yet.
+These are the Coalition's observations, not UHERO's. The figures are from UHERO's final report.
 
 [[fair.b1]]
-**The swaps add no new money.** Each makes up what it loses, so the state's main spending pool, the General Fund, stays level (pp. 1, 158). They show who gains and loses, not how to raise money for services or credits.
+**A higher GET with lower income taxes shifts the cost to lower-income households.** The bottom four tenths would lose $185 to $257 a year on average, and the top tenth would gain $10,389 (p. 237). It is also the swap that lowers what taxpayers pay the most, by $234 million (p. 236).
 
 [[fair.b2]]
-**Who gains depends on the swap.** Two swaps lean toward lower earners: the one that taxes capital gains (profit from selling assets) like regular income, and the one that raises the top income-tax rate (pp. 46, 161). Raising the general excise tax (GET) leans against them (p. 63). The other three are mixed.
+**A higher top rate helps the lowest-income households most when it pays for the food/excise credit.** The bottom three tenths would gain $49 to $76 a year on average with a larger credit, compared to $1 to $22 with cuts to the bottom three rates (pp. 247, 249). The cost to taxpayers is about the same (p. 248).
 
 [[fair.b3]]
-**How it is paid for decides who wins.** Both grocery swaps give households the same $419 a year on average. One is paid for by higher income taxes. The other is paid for by shrinking the food/excise credit, a refund for low-income households.
+**Capital gains cost less to tax than top incomes.** Taxpayers give up $1.35 for each dollar the state nets from its tax on capital gains (profit from selling assets), compared to $2.02 from the top income-tax rate (pp. 214–215). When UHERO taxes gains like wages and cuts the top rate to about 10.1 percent, the top tenth comes out about $2,600 ahead on average (p. 322).
 
 [[fair.b4]]
 **Gaps to watch.** The draft gives real estate investment trusts (REITs) one sentence, leaves chapter 9 as a placeholder, and has no estimate yet of what the pension and Social Security tax exclusions cost. No swap has numbers until the final report (pp. 50, 113, 157).
@@ -267,7 +267,7 @@ These are the Coalition's observations on the draft, not UHERO's. Nothing below 
 **October 28 is an opening.** The Commission discusses the draft that day, and the final report is due December 21. Comments can go to **tax.research@hawaii.gov**.
 
 [[end.foot]]
-**Source:** UHERO draft report, chapters 2–11. Each chapter row and each numbered source links to that page of the draft's PDF.
+**Source:** UHERO final report, chapters 2–10. Each chapter row and each numbered source links to that page of the PDF.
 
 [[endnotes.h2]]
 Sources
@@ -336,7 +336,7 @@ Lower all income-tax rates by the same percentage
 Leans against lower earners
 
 [[swap.note]]
-Capital gains: profit from selling assets. Food/excise credit: a refund for low-income households.
+Total paid is the change in what taxpayers pay together for the same state revenue. A tenth is one of ten equal groups of households, by income. Food/excise credit: a refund for low-income households.
 
 [[groc.where.h]]
 Who gets the savings, and who loses the revenue ($267.4M)
@@ -348,10 +348,10 @@ Two stacked bars, each totaling 267.4 million dollars. Savings go 214.1 million 
 Before residents spend part of their savings, which wins back about $4.7M for the state (pp. 65, 158).
 
 [[groc.pct.h]]
-SAVINGS AS A SHARE OF INCOME (P. 159)
+SAVINGS AS A SHARE OF INCOME (P. 76)
 
 [[groc.pct.a.n]]
-1.3%
+1.2%
 
 [[groc.pct.a.l]]
 of income saved by the lowest-income tenth of households
@@ -372,52 +372,53 @@ Horizontal bar chart of shares of the 11.46 billion dollars in state tax collect
 What is this?
 
 [[cover.what.p]]
-UHERO was hired by the state Tax Review Commission (the body that reviews Hawaiʻi's tax system every five years and reports to the Legislature) to study that system. This is a draft, and the final report is due to the Commission on December 21, 2026.
+UHERO was hired by the state Tax Review Commission (the body that reviews Hawaiʻi's tax system every five years and reports to the Legislature) to study that system. This is UHERO's final report. The Commission's own report makes the recommendations.
 
 [[miss.h]]
-What is missing from the draft
+What to keep in mind
 
 [[miss.b1]]
-**No swap has a revenue estimate yet,** because the draft says the estimates will appear in the final report (p. 158).
+**No swap raises new money,** since all seven are set to leave state revenue unchanged in 2027 (p. 236).
 
 [[miss.b2]]
-**No swap raises new money,** since all six are set to leave State General Fund revenue unchanged in 2027 (pp. 158, 161).
+**A grocery exemption also helps visitors and stores.** Visitors would get about $44 million of the state's $263 million, and if stores pass on only 70 percent of the cut, $79 million stays with store owners and suppliers (pp. 1, 76). Counties would lose about $30 million that neither grocery swap replaces (p. 2).
 
 [[miss.b3]]
-**The effect of people moving away is not scored yet,** because the model assumes that nobody moves in or out of Hawaiʻi, and the final report will add estimates (pp. 158, 162).
+**The effect of people moving away is borrowed from other states.** UHERO calls it the least certain number in its income-tax estimates (p. 219). If nobody left, the top rate would cost taxpayers $1.42 for each dollar raised, compared to $2.02 (p. 214).
 
 [[miss.b4]]
-**A wealth tax is not among the swaps,** and UHERO considers an annual wealth tax unlikely to raise much revenue if Hawaiʻi acts alone (pp. 118, 128).
+**Two ideas have no revenue estimate of their own.** UHERO does not say what taxing capital gains like wages would raise by itself (pp. 55, 322), and it considers an annual wealth tax unlikely to raise much if Hawaiʻi acts alone (p. 172).
 
 [[miss.b5]]
-**Several sections are thin or open,** since real estate investment trusts (companies that own and lease property) receive one sentence, chapter 9 is a placeholder, and the pension exclusions have no cost estimate (pp. 50, 113, 157).
+**Two other options have figures but are not among the swaps.** Taxing real estate investment trusts (companies that own and lease property) like other corporations could be worth as much as $26.8 million in 2026 by a state estimate, before owners respond (pp. 155–156), and ending the pension exclusion would raise about $282 million (p. 54).
 
 [[adv.h]]
 Bottom line for advocates (the Coalition's view, not UHERO's)
 
 [[adv.b1]]
-**The Commission should ask for full estimates of the capital-gains and top-rate swaps** (taxing capital gains like regular income, and raising the top income-tax rate by one percentage point), showing both the revenue and who gains and loses at each income level (p. 161).
+**Legislators should weigh who pays along with the total.** The swap that cuts total taxes the most, a higher GET with lower income-tax rates, would leave the bottom four tenths worse off on average (pp. 236–237).
 
 [[adv.b2]]
-**Members of the public can weigh in** at the full Commission discussion on October 28, and written comments can be sent to **tax.research@hawaii.gov**.
+**The next step is the Legislature,** whose session opens January 20. The Commission's final report lists a half-point GET increase as an idea for further study, and it asks that at least part of the money go to measures for lower-income residents (Commission report, p. 2).
 
 [[adv.b3]]
-**The Commission should also consider options that raise new revenue,** since every swap in the draft leaves the General Fund level (p. 158), and that revenue could help pay for tax credits for working families, school meals and rent relief.
+**Lawmakers should consider options that raise new revenue,** since every swap leaves state revenue level (p. 236), and that revenue could help pay for school meals, rent relief and the larger tax credits for working families, which end after 2027 unless lawmakers renew them (p. 26).
 
 [[adv.foot]]
-**Source:** UHERO draft report, pp. 46, 50, 63, 113, 118, 128, 157–158, 161–162. The Coalition's views are labeled as such.
+**Source:** UHERO final report, at the pages cited above. The Coalition's views are labeled as such.
 
 [[cover.logo.desc]]
 Hawaiʻi Tax Fairness Coalition
 
 [[sources]]
-[uhero]: Dylan T. Moore (lead investigator), Nicholas Lacoste, Sumit Ilamkar and Timothy Malone, University of Hawaiʻi Economic Research Organization, On Hawaiʻi's Tax System, draft report prepared for the Hawaiʻi Tax Review Commission, October 6, 2026. — https://files.hawaii.gov/tax/stats/trc/docs2025/2026-10-08_UHERO_draft_report.pdf
-[uhero-swaps]: UHERO draft report, chapter 10, "Joint tax reforms: revenue and household effects," the six swaps (p. 161). — https://files.hawaii.gov/tax/stats/trc/docs2025/2026-10-08_UHERO_draft_report.pdf#page=163
-[uhero-groceries]: UHERO draft report, chapter 10, the grocery exemption's revenue and household effects (pp. 158–161, Figure 10.1 on p. 160). — https://files.hawaii.gov/tax/stats/trc/docs2025/2026-10-08_UHERO_draft_report.pdf#page=160
-[uhero-rec]: UHERO draft report, chapter 11, "What we cannot know yet, and how Hawaiʻi could know more," the one recommendation (pp. 162–163). — https://files.hawaii.gov/tax/stats/trc/docs2025/2026-10-08_UHERO_draft_report.pdf#page=164
+[uhero]: Dylan T. Moore (lead investigator), Nicholas Lacoste, Sumit Ilamkar and Timothy Malone, University of Hawaiʻi Economic Research Organization, On Hawaiʻi's Tax System, final report prepared for the Hawaiʻi Tax Review Commission, November 21, 2026. — https://files.hawaii.gov/tax/stats/trc/docs2025/2026-11-24-UHERO-Final-Report-2026-11-21.pdf
+[uhero-swaps]: UHERO final report, chapter 9, "Joint tax reforms: revenue and household effects," the seven swaps (pp. 236–250). — https://files.hawaii.gov/tax/stats/trc/docs2025/2026-11-24-UHERO-Final-Report-2026-11-21.pdf#page=238
+[uhero-groceries]: UHERO final report, chapter 9, the two grocery swaps (pp. 240–243, Figure 9.12 on p. 243). — https://files.hawaii.gov/tax/stats/trc/docs2025/2026-11-24-UHERO-Final-Report-2026-11-21.pdf#page=242
+[uhero-rec]: UHERO final report, chapter 10, "What we cannot know yet, and how Hawaiʻi could know more" (pp. 253–256). — https://files.hawaii.gov/tax/stats/trc/docs2025/2026-11-24-UHERO-Final-Report-2026-11-21.pdf#page=255
+[trc]: Report of the 2025–2027 Tax Review Commission, executive summary (pp. 1–3). — https://files.hawaii.gov/tax/stats/trc/docs2025/TRC_Report_2027.pdf#page=5
 
 [[cover.brand]]
 TAX FAIRNESS COALITION
 
 [[foot.running]]
-UHERO DRAFT SUMMARY · TAX FAIRNESS COALITION
+UHERO REPORT SUMMARY · TAX FAIRNESS COALITION
