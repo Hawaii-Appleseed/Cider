@@ -4,7 +4,7 @@
 // dragify skipped every press while `editing` — so the click never landed.
 const { sharedTest: test, expect, gotoEditor } = require('./fixtures/editor-test');
 
-const A = 'para.groc.lead', B = 'para.groc.pay.p';
+const A = 'para.groc.lead', B = 'para.about.works.p1';
 
 async function clickWords(page, id) {
   const el = page.frameLocator('#out').locator(`[data-el="${id}"] [data-slot]`).first();

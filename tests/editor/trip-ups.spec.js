@@ -165,10 +165,10 @@ test.describe('right-click selects what it hits', () => {
     await center(page, P);
     await clickWords(page, P);
     await page.keyboard.type('Zq');
-    await rightClick(page, '[data-el="para.groc.pay.p"]');
+    await rightClick(page, '[data-el="para.about.works.p1"]');
     await settled(page);
     expect(await page.evaluate(k => ({ editing, sel: [...selIds], kept: readSlot(k).includes('Zq') }), SLOT))
-      .toEqual({ editing: false, sel: ['para.groc.pay.p'], kept: true });
+      .toEqual({ editing: false, sel: ['para.about.works.p1'], kept: true });
     await expect(page.frameLocator('#out').locator('.ds-menu')).toBeVisible();
   });
 });
