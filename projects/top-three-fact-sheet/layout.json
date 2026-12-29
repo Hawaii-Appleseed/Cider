@@ -1,4 +1,8 @@
 {
+  "factsSeen": {
+    "top-income-tax-rate": 13,
+    "wfc-eitc-loss-2028": 41700000
+  },
   "positions": {},
   "fill": {},
   "shapes": [
@@ -137,12 +141,12 @@
         ],
         "series": [
           {
-            "name": "Loss $M",
+            "name": "Share of loss",
             "data": [
-              33.1,
-              34.5,
-              8.7,
-              6.5
+              40,
+              42,
+              10,
+              8
             ],
             "color": "#253551"
           }
@@ -153,9 +157,9 @@
         "labelColor": "#4A5568",
         "titleColor": "#253551",
         "format": {
-          "prefix": "$",
-          "suffix": "M",
-          "decimals": 1
+          "prefix": "",
+          "suffix": "%",
+          "decimals": 0
         }
       },
       "z": -3
@@ -646,7 +650,7 @@
       "kind": "rect",
       "x": 3.4,
       "y": 2.3,
-      "w": 2.46,
+      "w": 1.83,
       "h": 0.34,
       "fill": "#3C73B9",
       "stroke": "none",
@@ -657,9 +661,9 @@
       "id": "s53-rect",
       "page": 2,
       "kind": "rect",
-      "x": 5.86,
+      "x": 5.23,
       "y": 2.3,
-      "w": 1.94,
+      "w": 2.18,
       "h": 0.34,
       "fill": "#253551",
       "stroke": "none",
@@ -704,6 +708,19 @@
       "stroke": "none",
       "sw": 0.02,
       "z": 9
+    },
+    {
+      "id": "s57-rect",
+      "page": 2,
+      "kind": "rect",
+      "x": 7.41,
+      "y": 2.3,
+      "w": 0.39,
+      "h": 0.34,
+      "fill": "#D9902F",
+      "stroke": "none",
+      "sw": 0.02,
+      "z": 1
     }
   ],
   "boxes": [
@@ -714,7 +731,7 @@
       "y": 10.63,
       "w": 7.1,
       "z": 5,
-      "md": "Sources: Hawaiʻi Appleseed Census-Forecaster tax model, 2028 (Dec. 2026 run); *Institute on Taxation and Economic Policy (ITEP), Dec. 2026, 2027 incomes; Dept. of Taxation, Tax Credits Claimed (2023) and EITC Report (2024). Estimates carry sampling error.",
+      "md": "Sources: *Dept. of Taxation, Act 163 extension estimate, FY2028 (Dec. 11, 2026), Tax Credits Claimed (2023), EITC Report (2024); income groups: ITEP (Dec. 2026); family types, households: Hawaiʻi Appleseed model, 2028. Rounded; subject to sampling error.",
       "style": {
         "font": "Poppins",
         "size": 10.5,
@@ -775,7 +792,7 @@
       "y": 2.26,
       "w": 2.1,
       "z": 9,
-      "md": "$83M–$94M*",
+      "md": "$94M*",
       "style": {
         "font": "Manrope",
         "size": 28,
@@ -820,9 +837,9 @@
       "page": 2,
       "x": 0.7,
       "y": 3.72,
-      "w": 4,
+      "w": 4.2,
       "z": 12,
-      "md": "Share of each credit’s dollars, by filer income, 2023",
+      "md": "Share of each credit’s dollars, by filer income, 2023 [Dept. of Taxation]{size=7.9 color=#6B7686}",
       "style": {
         "font": "Poppins",
         "size": 11,
@@ -836,7 +853,7 @@
       "y": 2.92,
       "w": 4.2,
       "z": 13,
-      "md": "**Food/excise falls from $64M (2023) to estimated $54M (2028)** even if renewed: its amounts and income limits don't rise with inflation.",
+      "md": "**Food/excise shrinks every year** even if renewed: its amounts and income limits don't rise with inflation.",
       "style": {
         "font": "Poppins",
         "size": 10.5,
@@ -865,9 +882,9 @@
       "page": 2,
       "x": 0.7,
       "y": 6.62,
-      "w": 3.6,
+      "w": 3.8,
       "z": 15,
-      "md": "**Total loss by family type**, all three credits, 2028",
+      "md": "**Share of the loss by family type**, all three credits, 2028 [Our est.]{size=7.9 color=#6B7686}",
       "style": {
         "font": "Poppins",
         "size": 11,
@@ -881,7 +898,7 @@
       "y": 8.55,
       "w": 3.25,
       "z": 16,
-      "md": "**Single parents** are hit hardest: in 2028, 66% lose part of a credit, averaging **$789**.",
+      "md": "**Single parents** are hit hardest: in 2028, 66% lose part of a credit, averaging **$789**. [Our estimate]{size=7.9 color=#6B7686}",
       "style": {
         "font": "Poppins",
         "size": 11,
@@ -1038,13 +1055,13 @@
       "id": "t10",
       "page": 1,
       "x": 3.2,
-      "y": 4,
+      "y": 3.92,
       "w": 2.2,
       "z": 6,
-      "md": "$83M–$94M*",
+      "md": "$94M*",
       "style": {
         "font": "Manrope",
-        "size": 29.33,
+        "size": 44,
         "color": "#253551",
         "weight": 800,
         "leading": 1,
@@ -1228,7 +1245,7 @@
       "y": 6.52,
       "w": 1.88,
       "z": 8,
-      "md": "In 2028, roughly 183,000–198,000 households would get reduced benefits. Single parents would lose $789 on average.",
+      "md": "In 2028, roughly 183,000–198,000 households would get reduced benefits. Single parents would lose $789 on average. [Our est.]{size=7.9 color=#6B7686}",
       "style": {
         "font": "Poppins",
         "size": 11,
@@ -1507,9 +1524,9 @@
       "page": 2,
       "x": 3.52,
       "y": 2.35,
-      "w": 2.2,
+      "w": 1.6,
       "z": 35,
-      "md": "**{fact:wfc-eitc-loss-2028|$M1}**",
+      "md": "**$42.9M**",
       "style": {
         "size": 15,
         "weight": 700,
@@ -1519,11 +1536,11 @@
     {
       "id": "t48",
       "page": 2,
-      "x": 5.98,
+      "x": 5.35,
       "y": 2.35,
-      "w": 1.7,
+      "w": 1.9,
       "z": 36,
-      "md": "**$33.2M**",
+      "md": "**$51.0M**",
       "style": {
         "size": 15,
         "weight": 700,
@@ -1535,9 +1552,9 @@
       "page": 2,
       "x": 3.4,
       "y": 2.68,
-      "w": 2.4,
+      "w": 1.75,
       "z": 37,
-      "md": "**State EITC** · 55%",
+      "md": "**State EITC**",
       "style": {
         "size": 10.5,
         "color": "#253551"
@@ -1546,11 +1563,11 @@
     {
       "id": "t50",
       "page": 2,
-      "x": 5.86,
+      "x": 5.23,
       "y": 2.68,
-      "w": 1.95,
+      "w": 1.45,
       "z": 38,
-      "md": "**Food/excise credit** · 45%",
+      "md": "**Food/excise credit**",
       "style": {
         "size": 10.5,
         "color": "#253551"
@@ -1563,7 +1580,7 @@
       "y": 4.52,
       "w": 2.1,
       "z": 14,
-      "md": "**Estimated FY2027 revenue in total** under last session’s House bill, rising to **$303M** by FY2031.\n\nUp to **$60M a year** for Hawaiian Home Lands.",
+      "md": "**Estimated FY2027 revenue in total** under last session’s House bill, rising to **$303M** by FY2031.\n\nUp to **$60M a year** for Hawaiian Home Lands. [House committee]{size=7.9 color=#6B7686}",
       "style": {
         "size": 12.5,
         "color": "#3D4A5C",
@@ -1577,7 +1594,7 @@
       "y": 4.42,
       "w": 2.1,
       "z": 14,
-      "md": "**Less for working families** in 2028 if the credits expire. Ours: **$82.8M** (**{fact:wfc-eitc-loss-2028|$M1}** EITC, **$33.2M** food/excise, **$9.2M** child care). ITEP*: **$94.2M**, EITC and food/excise only.",
+      "md": "**Less for working families** in 2028 if the credits expire: **$42.9M** EITC and **$51.0M** food/excise, plus **$9.2M** for child care.\n[*Dept. of Taxation; child care is our estimate]{size=7.9 color=#6B7686}",
       "style": {
         "size": 12.5,
         "color": "#3D4A5C",
@@ -1591,7 +1608,7 @@
       "y": 4.57,
       "w": 2.1,
       "z": 14,
-      "md": "**New revenue in 2027.** The low end of our estimates, for residents only. **89%** is from the top **1%**.\n*Hawaiʻi Appleseed estimate, Census-Forecaster model.*",
+      "md": "**New revenue in 2027.** The low end of our estimates, for residents only. **89%** is from the top **1%**.\n[Hawaiʻi Appleseed estimate]{size=7.9 color=#6B7686}",
       "style": {
         "size": 12.5,
         "color": "#3D4A5C",
@@ -1633,7 +1650,7 @@
       "y": 9.48,
       "w": 1.8,
       "z": 39,
-      "md": "households would receive less benefits in 2028",
+      "md": "households would receive less benefits in 2028 [Our estimate]{size=7.9 color=#9DBCE0}",
       "style": {
         "size": 10.5,
         "color": "#DCE6F4"
@@ -1646,7 +1663,7 @@
       "y": 6.5,
       "w": 3.25,
       "z": 40,
-      "md": "By household income (all members combined, so a household may include more than one filer)",
+      "md": "Loss by income group, EITC and food/excise only. [ITEP, by tax return, 2027 incomes]{size=7.9 color=#6B7686}",
       "style": {
         "size": 10.5,
         "color": "#4A5568",
@@ -1660,7 +1677,7 @@
       "y": 2.92,
       "w": 2.4,
       "z": 41,
-      "md": "Ours is $82.8M. ITEP’s* $94.2M and the chart omit the CDCTC ($9.2M).",
+      "md": "*Dept. of Taxation, EITC and food/excise. Plus $9.2M CDCTC (our estimate).",
       "style": {
         "size": 10.5,
         "color": "#4A5568",
@@ -1674,7 +1691,7 @@
       "y": 7.28,
       "w": 1.88,
       "z": 15,
-      "md": "**CDCTC:** about **16,300** claimants; **$1,030** average loss per household that loses it.",
+      "md": "**CDCTC:** about **16,300** claimants; **$1,030** average loss per household that loses it. [Our est.]{size=7.9 color=#6B7686}",
       "style": {
         "size": 11,
         "color": "#4A5568",
@@ -1705,7 +1722,7 @@
       "y": 9.64,
       "w": 7.1,
       "z": 17,
-      "md": "If the credits expire, the lower-income 40% of households would lose **$47M**. Taxing capital gains like paychecks would raise at least **$114M**, and those households would pay none of it.",
+      "md": "If the credits expire, the lower-income 40% of tax filers would bear **85%** of the EITC and food/excise loss. Taxing capital gains like paychecks would raise at least **$114M**, and those filers would pay none of it.",
       "style": {
         "font": "Poppins",
         "color": "#253551",
@@ -1720,7 +1737,7 @@
       "y": 10.05,
       "w": 6.5,
       "z": 17,
-      "md": "*Hawaiʻi Appleseed estimates, Census-Forecaster model, December 2026. Credits are for 2028, capital gains for 2027. Amounts may not add to the total because of rounding.*",
+      "md": "*Luxury homes: House committee report on SB 3028 (2026). Share of the credit loss: ITEP, December 2026, at 2027 incomes. Other estimates: Hawaiʻi Appleseed, Census-Forecaster model; credits for 2028, capital gains for 2027.*",
       "style": {
         "font": "Poppins",
         "color": "#4A5568",
@@ -1743,6 +1760,20 @@
         "leading": 1.42
       },
       "h": 0.65
+    },
+    {
+      "id": "t59",
+      "page": 2,
+      "x": 6.7,
+      "y": 2.68,
+      "w": 1.1,
+      "z": 42,
+      "md": "**CDCTC** · $9.2M",
+      "style": {
+        "align": "right",
+        "size": 10.5,
+        "color": "#253551"
+      }
     }
   ],
   "tables": [
@@ -1757,40 +1788,47 @@
       "headerColor": "#FFFFFF",
       "band": "#F1F5FA",
       "colw": [
-        34,
-        22,
-        24
+        1.05,
+        0.7,
+        0.92,
+        0.58
       ],
       "rows": [
         [
-          "Household income",
-          "Avg. loss",
-          "Total"
+          "Income group",
+          "EITC",
+          "Food/excise",
+          "Share"
         ],
         [
           "Lowest 20%",
-          "$385",
-          "$28.7M"
+          "$16.3M",
+          "$23.9M",
+          "43%"
         ],
         [
           "Second 20%",
-          "$458",
-          "$18.7M"
+          "$22.0M",
+          "$18.3M",
+          "43%"
         ],
         [
           "Middle 20%",
-          "$468",
-          "$12.0M"
+          "$4.6M",
+          "$6.9M",
+          "12%"
         ],
         [
           "Fourth 20%",
-          "$531",
-          "$11.2M"
+          "$0.4M",
+          "$0.7M",
+          "1%"
         ],
         [
           "Top 20%",
-          "$430",
-          "$12.1M"
+          "$0.1M",
+          "$0.1M",
+          "<1%"
         ]
       ],
       "style": {
@@ -1875,9 +1913,5 @@
   },
   "locked": [
     "s21-rect"
-  ],
-  "factsSeen": {
-    "top-income-tax-rate": 13,
-    "wfc-eitc-loss-2028": 41700000
-  }
+  ]
 }
